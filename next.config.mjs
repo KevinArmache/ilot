@@ -1,8 +1,9 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  /* config options here */
   experimental: {
     agentFeedback: true,
+    // forbidden() : un compte `user` qui ouvre /admin reçoit une vraie réponse 403.
+    authInterrupts: true,
   },
   cacheComponents: true,
   partialPrefetching: true,
