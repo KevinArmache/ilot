@@ -1,0 +1,94 @@
+{
+  "meta": {
+    "titleTemplate": "%s · Îlot",
+    "home": {
+      "title": "Îlot · Your savings grow your island",
+      "description": "Îlot is a real-money piggy bank. Every mobile money deposit grows your 3D island, one milestone at a time. Simple, upfront fees and no hidden costs."
+    },
+    "notFound": {
+      "title": "Page not found"
+    },
+    "forbidden": {
+      "title": "Access denied"
+    }
+  },
+  "manifest": {
+    "description": "Your real-money piggy bank that grows your island."
+  },
+  "og": {
+    "alt": "Îlot, the piggy bank that grows your island",
+    "tagline": "Your savings grow your island"
+  },
+  "locale": {
+    "label": "Language"
+  },
+  "home": {
+    "badge": "Coming soon",
+    "title": "Your savings grow your island",
+    "lead": "Deposit money with mobile money, lock it until a date you choose if you like, and watch your island grow at every milestone. Your money stays yours.",
+    "stepsTitle": "How it works",
+    "steps": [
+      {
+        "title": "You deposit",
+        "body": "Orange Money, MTN MoMo, M-Pesa, Wave, Airtel Money: save straight from your phone."
+      },
+      {
+        "title": "Your island grows",
+        "body": "Each milestone adds something to place, then more land and a new floor for your house."
+      },
+      {
+        "title": "You decorate",
+        "body": "Living objects to set on your island: a dog, birds, a sailboat."
+      }
+    ],
+    "rulesTitle": "Our four golden rules",
+    "rules": [
+      "Simple fees.",
+      "No hidden costs.",
+      "Your island can't be bought: it only grows with your savings.",
+      "Your money stays yours: no administrator can change it alone."
+    ]
+  },
+  "notFound": {
+    "title": "This page doesn't exist",
+    "body": "The link may be incomplete, or the page has moved.",
+    "back": "Back to home"
+  },
+  "forbidden": {
+    "title": "Access denied",
+    "body": "This page is reserved for Îlot administrators.",
+    "back": "Back to home"
+  },
+  "sms": {
+    "otp": "Your Îlot code: {code}. It expires in 5 minutes. Never share it with anyone."
+  },
+  "admin": {
+    "meta": {
+      "title": "Administration",
+      "titleTemplate": "%s · Îlot Admin"
+    },
+    "signIn": {
+      "metaTitle": "Sign in",
+      "title": "Administration",
+      "lead": "Administrators only. Sign-up is not possible.",
+      "email": "Email",
+      "password": "Password",
+      "submit": "Sign in",
+      "pending": "Signing in…",
+      "errors": {
+        "invalid": "Incorrect email or password.",
+        "twoFactorUnavailable": "This account uses two-factor authentication, which is not available on this screen yet."
+      }
+    },
+    "panel": {
+      "label": "admin",
+      "signOut": "Sign out",
+      "dashboard": {
+        "metaTitle": "Dashboard",
+        "title": "Dashboard",
+        "lead": "The technical foundation is in place. Panel sections will arrive milestone by milestone.",
+        "signedInAs": "Signed in as"
+      }
+    }
+  }
+}

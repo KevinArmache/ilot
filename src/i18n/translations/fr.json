@@ -1,0 +1,94 @@
+{
+  "meta": {
+    "titleTemplate": "%s · Îlot",
+    "home": {
+      "title": "Îlot · Ton épargne fait grandir ton île",
+      "description": "Îlot est une tirelire en argent réel. Chaque dépôt par mobile money fait grandir ton île en 3D, palier après palier. Des frais simples et affichés, aucun frais caché."
+    },
+    "notFound": {
+      "title": "Page introuvable"
+    },
+    "forbidden": {
+      "title": "Accès refusé"
+    }
+  },
+  "manifest": {
+    "description": "Ta tirelire en argent réel qui fait grandir ton île."
+  },
+  "og": {
+    "alt": "Îlot, la tirelire qui fait grandir ton île",
+    "tagline": "Ton épargne fait grandir ton île"
+  },
+  "locale": {
+    "label": "Langue"
+  },
+  "home": {
+    "badge": "Bientôt disponible",
+    "title": "Ton épargne fait grandir ton île",
+    "lead": "Dépose ton argent par mobile money, bloque-le jusqu'à la date de ton choix si tu veux, et regarde ton île s'agrandir à chaque palier. L'argent reste à toi.",
+    "stepsTitle": "Comment ça marche",
+    "steps": [
+      {
+        "title": "Tu déposes",
+        "body": "Orange Money, MTN MoMo, M-Pesa, Wave, Airtel Money : tu épargnes depuis ton téléphone."
+      },
+      {
+        "title": "Ton île grandit",
+        "body": "Chaque palier franchi ajoute un élément à poser, puis du terrain et un étage à ta maison."
+      },
+      {
+        "title": "Tu décores",
+        "body": "Des objets vivants à installer sur ton île : un chien, des oiseaux, un voilier."
+      }
+    ],
+    "rulesTitle": "Nos quatre règles d'or",
+    "rules": [
+      "Des frais simples.",
+      "Aucun frais caché.",
+      "L'îlot ne s'achète pas : il grandit seulement avec ton épargne.",
+      "L'argent reste à toi : aucun administrateur ne le modifie seul."
+    ]
+  },
+  "notFound": {
+    "title": "Cette page n'existe pas",
+    "body": "Le lien est peut-être incomplet, ou la page a été déplacée.",
+    "back": "Retour à l'accueil"
+  },
+  "forbidden": {
+    "title": "Accès refusé",
+    "body": "Cette page est réservée aux administrateurs d'Îlot.",
+    "back": "Retour à l'accueil"
+  },
+  "sms": {
+    "otp": "Ton code Îlot : {code}. Il expire dans 5 minutes. Ne le donne à personne."
+  },
+  "admin": {
+    "meta": {
+      "title": "Administration",
+      "titleTemplate": "%s · Admin Îlot"
+    },
+    "signIn": {
+      "metaTitle": "Connexion",
+      "title": "Administration",
+      "lead": "Accès réservé aux administrateurs. Aucune inscription n'est possible.",
+      "email": "E-mail",
+      "password": "Mot de passe",
+      "submit": "Se connecter",
+      "pending": "Connexion…",
+      "errors": {
+        "invalid": "E-mail ou mot de passe incorrect.",
+        "twoFactorUnavailable": "Ce compte utilise la double authentification, qui n'est pas encore disponible sur cet écran."
+      }
+    },
+    "panel": {
+      "label": "admin",
+      "signOut": "Se déconnecter",
+      "dashboard": {
+        "metaTitle": "Tableau de bord",
+        "title": "Tableau de bord",
+        "lead": "Le socle technique est en place. Les rubriques du panel arriveront au fil des jalons.",
+        "signedInAs": "Connecté en tant que"
+      }
+    }
+  }
+}
