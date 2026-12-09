@@ -12,6 +12,7 @@
     "format": "prettier --write .",
     "test": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
+    "test:db": "vitest run --project db",
     "test:e2e": "playwright test",
     "postinstall": "prisma generate",
     "db:generate": "prisma generate",
@@ -26,6 +27,7 @@
   "dependencies": {
     "@better-auth/prisma-adapter": "1.7.30",
     "@prisma/adapter-neon": "7.10.1",
+    "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "@upstash/ratelimit": "2.2.4",
     "@upstash/redis": "1.41.1",
@@ -37,6 +39,8 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.3",
+    "@electric-sql/pglite-socket": "0.3.3",
     "@playwright/test": "1.65.2",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^24.19.4",

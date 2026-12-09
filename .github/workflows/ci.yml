@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # Valeurs factices : la CI ne se connecte ni à Neon ni à Upstash.
-    # Les tests d'intégration se lancent en local avec `pnpm test:integration`.
+    # Les tests de la base tournent sur PGlite (`pnpm test:db`, PostgreSQL embarqué).
     env:
       DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
       DIRECT_URL: postgresql://ci:ci@localhost:5432/ci
@@ -40,4 +40,5 @@ jobs:
       - run: pnpm lint
       - run: pnpm check
       - run: pnpm test
+      - run: pnpm test:db
       - run: pnpm build

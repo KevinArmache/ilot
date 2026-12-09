@@ -114,6 +114,7 @@ Règles qui en découlent :
 | ----------------------- | ------------------------------------------------------------------------------ |
 | `pnpm test`             | tests unitaires (sans réseau)                                                  |
 | `pnpm test:integration` | tests contre Neon et Upstash (comptes et compteurs de test supprimés à la fin) |
+| `pnpm test:db`          | tests de la base sur PGlite (PostgreSQL embarqué, toutes les migrations)       |
 | `pnpm test:e2e`         | parcours Playwright, ordinateur et mobile                                      |
 | `pnpm check`            | vérification des types JSDoc (`checkJs`)                                       |
 | `pnpm lint`             | ESLint                                                                         |
