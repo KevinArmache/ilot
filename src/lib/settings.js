@@ -1,0 +1,91 @@
+import 'server-only';
+import { z } from 'zod';
+import { prisma } from '@/lib/prisma';
+import { FEE_MODES } from '@/lib/rules/fees';
+
+// Réglages avec historique (table Setting). Un changement ajoute une ligne ; la valeur en
+// vigueur à une date est la plus récente dont validFrom est passé. Une opération lit les
+// réglages au moment où elle est créée et garde dans son journal le taux appliqué.
+
+/** @typedef {import('@prisma/client').Prisma.TransactionClient} Db */
+
+export const FEE_SETTING_KEYS = /** @type {const} */ ({
+  depositBps: 'fees.deposit.rateBps',
+  withdrawalBps: 'fees.withdrawal.rateBps',
+  emergencyBps: 'fees.emergency.rateBps',
+  mode: 'fees.mode',
+});
+
+const rateSchema = z.number().int().min(0).max(10_000);
+const feeConfigSchema = z.object({
+  depositBps: rateSchema,
+  withdrawalBps: rateSchema,
+  emergencyBps: rateSchema,
+  mode: z.enum(FEE_MODES),
+});
+const houseLevelsSchema = z.array(z.string().min(1)).min(1);
+
+/** @typedef {z.infer<typeof feeConfigSchema>} FeeConfig */
+
+/**
+ * Valeurs en vigueur à une date pour plusieurs clés (une seule requête).
+ *
+ * @param {readonly string[]} keys
+ * @param {{ at?: Date, db?: Db }} [options]
+ * @returns {Promise<Map<string, unknown>>}
+ */
+export async function getSettings(keys, { at = new Date(), db = prisma } = {}) {
+  const rows = await db.setting.findMany({
+    where: { key: { in: [...keys] }, validFrom: { lte: at } },
+    orderBy: [{ validFrom: 'desc' }, { id: 'desc' }],
+    select: { key: true, value: true },
+  });
+  /** @type {Map<string, unknown>} */
+  const values = new Map();
+  for (const row of rows) if (!values.has(row.key)) values.set(row.key, row.value);
+  const missing = keys.filter((key) => !values.has(key));
+  if (missing.length) throw new Error(`settings not defined: ${missing.join(', ')}`);
+  return values;
+}
+
+/**
+ * @param {string} key
+ * @param {{ at?: Date, db?: Db }} [options]
+ * @returns {Promise<unknown>}
+ */
+export async function getSetting(key, options) {
+  return (await getSettings([key], options)).get(key);
+}
+
+/**
+ * Taux (en points de base) et mode des frais en vigueur.
+ *
+ * @param {{ at?: Date, db?: Db }} [options]
+ * @returns {Promise<FeeConfig>}
+ */
+export async function getFeeConfig(options) {
+  const values = await getSettings(Object.values(FEE_SETTING_KEYS), options);
+  return feeConfigSchema.parse(
+    Object.fromEntries(Object.entries(FEE_SETTING_KEYS).map(([field, key]) => [field, values.get(key)])),
+  );
+}
+
+/**
+ * Niveaux de la maison, du plus petit au plus grand.
+ *
+ * @param {{ at?: Date, db?: Db }} [options]
+ * @returns {Promise<string[]>}
+ */
+export async function getHouseLevels(options) {
+  return houseLevelsSchema.parse(await getSetting('game.houseLevels', options));
+}
+
+/**
+ * Ajoute une valeur à l'historique d'un réglage (le panel s'en servira en J9).
+ *
+ * @param {Db} db
+ * @param {{ key: string, value: import('@prisma/client').Prisma.InputJsonValue, note?: string, createdById?: string | null, validFrom?: Date }} input
+ */
+export function addSetting(db, { key, value, note, createdById = null, validFrom = new Date() }) {
+  return db.setting.create({ data: { key, value, note, createdById, validFrom }, select: { id: true } });
+}

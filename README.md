@@ -65,12 +65,36 @@ Règles qui en découlent :
   (`src/lib/rate-limit.js`) pour les server actions sensibles, en fenêtre fixe pour limiter
   le nombre de commandes.
 
+## Argent
+
+- **Montants** : `BigInt` dans la plus petite unité utilisée de la monnaie (le franc pour CDF
+  et XOF, le centime pour USD). Jamais de nombre à virgule.
+- **Règles** (`src/lib/rules/`, modules purs) : une seule fonction d'arrondi (`mulDivHalfUp`, au
+  plus proche, moitié vers le haut), frais en points de base (2 % = 200), paliers, record, niveaux.
+- **Frais** : réglages `fees.*` de la table `setting`. Mode de départ « ajoutés » : 100 000 crédités
+  coûtent 102 000. Le déblocage d'urgence prend toujours ses 5 % sur la somme débloquée. Chaque
+  journal garde le taux et le mode appliqués.
+- **Ledger** (`src/lib/ledger/`) : partie double. Le solde d'un compte est la somme de ses lignes,
+  chaque journal fait 0 par monnaie. Comptes des joueurs et revenus positifs, contreparties
+  (`PARTNER_FLOAT`, `IN_TRANSIT`) négatives : `−partner_float = soldes des joueurs + revenus`.
+- **Garde-fous dans la base** (migration `*_ledger`) : lignes, journaux et réglages immuables,
+  journaux équilibrés à la validation, soldes tenus par trigger et jamais négatifs pour un joueur
+  (même avec deux retraits simultanés). Une erreur se corrige par une écriture inverse
+  (`reverseJournal`), une fois par journal.
+- **Écrire** : construire le journal (`operations.js`), puis `postJournal(tx, journal)` dans une
+  transaction Prisma. Une même clé d'idempotence n'écrit qu'une fois.
+- **Contrôler** : `verifyLedger()` compare chaque solde à la somme de ses lignes.
+- **Tests** : les tests d'intégration du ledger tournent dans des transactions annulées, en
+  monnaie `XTS` (code ISO réservé aux tests) : rien n'est enregistré.
+
 ## Ajouter une migration
 
 1. Modifier `prisma/schema.prisma`.
 2. `pnpm db:diff` affiche le SQL à appliquer ; l'enregistrer dans
-   `prisma/migrations/<AAAAMMJJHHMMSS>_<nom>/migration.sql` et le relire.
-3. `pnpm db:migrate` l'applique (`prisma migrate deploy` : jamais de réinitialisation de la base).
+   `prisma/migrations/<AAAAMMJJHHMMSS>_<nom>/migration.sql` et le relire. Les contraintes et
+   triggers que Prisma ne sait pas décrire s'ajoutent à la main dans le même fichier.
+3. Faire valider la migration par le porteur, puis `pnpm db:migrate` l'applique
+   (`prisma migrate deploy` : jamais de réinitialisation de la base).
 
 ## Scripts
 
