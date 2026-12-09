@@ -40,6 +40,14 @@ export const serverEnvSchema = z.object({
   PAYMENTS_TEST_SECRET: optional(z.string().min(32, 'PAYMENTS_TEST_SECRET doit contenir au moins 32 caractères')),
   // Secret envoyé par Vercel Cron à /api/cron/* (en-tête Authorization: Bearer).
   CRON_SECRET: optional(z.string().min(32, 'CRON_SECRET doit contenir au moins 32 caractères')),
+  // Notifications push (Web Push) : paire de clés VAPID (`web-push generate-vapid-keys`).
+  VAPID_PUBLIC_KEY: optional(z.string().regex(/^[A-Za-z0-9_-]{80,100}$/, 'VAPID_PUBLIC_KEY : clé publique VAPID (base64url)')),
+  VAPID_PRIVATE_KEY: optional(z.string().regex(/^[A-Za-z0-9_-]{40,50}$/, 'VAPID_PRIVATE_KEY : clé privée VAPID (base64url)')),
+  // Contact du serveur d'envoi (mailto: ou https:) ; par défaut l'URL du site si elle est en https.
+  VAPID_SUBJECT: optional(z.string().regex(/^(mailto:|https:\/\/)/,'VAPID_SUBJECT commence par mailto: ou https://')),
+  // Portes d'installation et de notifications (section 6.1). Toujours actives sur la production
+  // Vercel ; `off` pour le développement sur ordinateur et les tests de bout en bout.
+  PWA_GATES: optional(z.enum(['on', 'off'])),
 });
 
 /** @typedef {z.infer<typeof serverEnvSchema>} ServerEnv */

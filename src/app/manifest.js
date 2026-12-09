@@ -3,7 +3,7 @@ import { loadTranslations } from '@/i18n/translations';
 import { BRAND_COLORS } from '@/lib/brand';
 import { SITE_NAME, THEME_COLOR } from '@/lib/site';
 
-// Manifest de la PWA. L'installation obligatoire et le service worker arrivent en J5.
+// Manifest de la PWA : installée, elle s'ouvre directement sur l'île (section 6.1).
 export default async function manifest() {
   const t = await loadTranslations(defaultLocale);
   return {
@@ -12,9 +12,10 @@ export default async function manifest() {
     short_name: SITE_NAME,
     description: t.manifest.description,
     lang: defaultLocale,
-    start_url: '/',
+    start_url: '/island',
     scope: '/',
     display: 'standalone',
+    orientation: 'portrait',
     background_color: BRAND_COLORS.foam,
     theme_color: THEME_COLOR,
     icons: [

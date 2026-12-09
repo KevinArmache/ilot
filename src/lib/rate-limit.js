@@ -28,6 +28,10 @@ export const RATE_LIMITS = {
   paymentUser: { tokens: 10, window: '1 m' },
   // Coffre-fort : blocages, déblocages d'urgence et annulations.
   vaultUser: { tokens: 10, window: '1 m' },
+  // Abonnement aux notifications d'un appareil.
+  pushUser: { tokens: 10, window: '1 m' },
+  // Mesure des portes de la PWA (visiteurs anonymes).
+  gateIp: { tokens: 30, window: '10 m' },
 };
 
 /** @typedef {keyof typeof RATE_LIMITS} RateLimitRule */

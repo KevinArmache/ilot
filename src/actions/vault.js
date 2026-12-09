@@ -10,13 +10,8 @@ import { consumeRateLimit } from '@/lib/rate-limit';
 import { getVaultRules } from '@/lib/settings';
 import { lockDateRange } from '@/lib/vault/dates';
 import { formatCalendarDate } from '@/lib/vault/format';
-import {
-  cancelEmergencyUnlock,
-  createLock,
-  requestEmergencyUnlock,
-  settleVault,
-  VaultError,
-} from '@/lib/vault/service';
+import { cancelEmergencyUnlock, createLock, requestEmergencyUnlock, VaultError } from '@/lib/vault/service';
+import { settlePlayerVault } from '@/lib/vault/settle';
 import { getLocale } from '@/i18n/server';
 import { loadTranslations } from '@/i18n/translations';
 
@@ -65,7 +60,7 @@ export async function createLockAction(_previousState, formData) {
   if (pinProblem) return { error: pinProblem, values };
 
   // Les blocages arrivés à leur date rendent d'abord leur argent au disponible.
-  await settleVault({ userId });
+  await settlePlayerVault(userId);
   try {
     await createLock({ userId, amount, unlockDate: values.unlockDate, idempotencyKey, headers: await headers() });
   } catch (error) {
@@ -102,7 +97,7 @@ export async function requestEmergencyUnlockAction(_previousState, formData) {
   const pinProblem = await pinError(userId, formData, t.errors.pin);
   if (pinProblem) return { error: pinProblem };
 
-  await settleVault({ userId });
+  await settlePlayerVault(userId);
   try {
     await requestEmergencyUnlock({ userId, lockId, idempotencyKey, headers: await headers() });
   } catch (error) {

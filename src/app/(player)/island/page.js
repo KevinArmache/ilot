@@ -7,7 +7,8 @@ import { houseLevel } from '@/lib/rules/house';
 import { milestoneCount, nextRecord, remainingToNext } from '@/lib/rules/milestones';
 import { getActiveProvider } from '@/lib/payments/active';
 import { fillTemplate } from '@/lib/email';
-import { getVault, settleVault } from '@/lib/vault/service';
+import { getVault } from '@/lib/vault/service';
+import { settlePlayerVault } from '@/lib/vault/settle';
 import { formatCalendarDate, formatInstant } from '@/lib/vault/format';
 import { getLocale } from '@/i18n/server';
 import { loadTranslations } from '@/i18n/translations';
@@ -24,7 +25,7 @@ export default async function IslandPage() {
   const userId = session.user.id;
   const locale = await getLocale();
   // Blocages arrivés à leur date : rendus au disponible avant l'affichage.
-  await settleVault({ userId });
+  await settlePlayerVault(userId);
   const [t, balances, levels, island, payments, vault] = await Promise.all([
     loadTranslations(locale),
     getBalances(prisma, userId, profile.currencyCode),

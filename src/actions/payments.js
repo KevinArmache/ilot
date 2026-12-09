@@ -20,7 +20,8 @@ import {
   PaymentError,
   refreshPayment,
 } from '@/lib/payments/service';
-import { settleVault } from '@/lib/vault/service';
+import { settlePlayerVault } from '@/lib/vault/settle';
+import { deliverSoon } from '@/lib/push/soon';
 import { getLocale } from '@/i18n/server';
 import { loadTranslations } from '@/i18n/translations';
 
@@ -120,7 +121,7 @@ export async function startWithdrawalAction(_previousState, formData) {
     return { error: pinErrors.missing, values: form.values };
   }
 
-  await settleVault({ userId: form.session.user.id });
+  await settlePlayerVault(form.session.user.id);
   let paymentId;
   try {
     ({ id: paymentId } = await createWithdrawal({
@@ -130,6 +131,8 @@ export async function startWithdrawalAction(_previousState, formData) {
       provider: form.provider,
     }));
   } catch (error) {
+    // Refus du fournisseur : le retrait est rendu et le joueur prévenu.
+    deliverSoon();
     const message = paymentErrorMessage(error, form.t.errors, form.money);
     if (message) return { error: message, values: form.values };
     throw error;
@@ -169,7 +172,8 @@ export async function simulateTestPaymentAction(formData) {
     },
     secret,
   );
-  await applyProviderEvent(provider.id, provider.parseWebhook({ headers: signed, body }));
+  const { outcome: applied } = await applyProviderEvent(provider.id, provider.parseWebhook({ headers: signed, body }));
+  if (applied === 'applied') deliverSoon();
   refresh();
 }
 
@@ -186,7 +190,7 @@ export async function refreshPaymentAction(paymentId) {
     select: { id: true, status: true },
   });
   if (provider && payment && ['CREATED', 'PENDING'].includes(payment.status)) {
-    await refreshPayment(payment.id, { provider });
+    if ((await refreshPayment(payment.id, { provider })) === 'applied') deliverSoon();
   }
   refresh();
 }

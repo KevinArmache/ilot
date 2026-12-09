@@ -45,3 +45,17 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Application ouverte depuis l'écran d'accueil (porte d'installation, section 6.1).
+   La classe .standalone est posée sur iPhone, où navigator.standalone fait foi. */
+@custom-variant installed {
+  @media (display-mode: standalone) {
+    @slot;
+  }
+  @media (display-mode: fullscreen) {
+    @slot;
+  }
+  &:where(.standalone, .standalone *) {
+    @slot;
+  }
+}

@@ -9,6 +9,7 @@ import { emergencyUnlockJournal, lockJournal, unlockJournal } from '../ledger/op
 import { InsufficientFundsError, postJournal } from '../ledger/post.js';
 import { quoteEmergencyUnlock } from '../rules/fees.js';
 import { checkLockDate, startOfLocalDay } from './dates.js';
+import { queueNotification } from '../push/queue.js';
 
 // Coffre-fort (section 3.4 du cahier des charges).
 //
@@ -303,6 +304,11 @@ async function settleLock(tx, lockId, now) {
       targetId: lock.id,
       data: { amount: lock.amount, currency: lock.currency, supersededRequestId: pending?.id ?? null },
     });
+    await queueNotification(tx, {
+      userId: lock.userId,
+      kind: 'vault.released',
+      data: { lockId: lock.id, amount: lock.amount, currency: lock.currency },
+    });
     return 'released';
   }
 
@@ -329,6 +335,11 @@ async function settleLock(tx, lockId, now) {
       targetType: 'vaultLock',
       targetId: lock.id,
       data: { requestId: pending.id, amount: pending.amount, fee: pending.fee, currency: lock.currency },
+    });
+    await queueNotification(tx, {
+      userId: lock.userId,
+      kind: 'vault.emergency_executed',
+      data: { lockId: lock.id, amount: pending.released, fee: pending.fee, currency: lock.currency },
     });
     return 'executed';
   }

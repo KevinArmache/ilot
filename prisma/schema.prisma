@@ -14,30 +14,32 @@ datasource db {
 }
 
 model User {
-  id               String                   @id
-  name             String
-  email            String
-  emailVerified    Boolean                  @default(false)
-  image            String?
-  createdAt        DateTime                 @default(now())
-  updatedAt        DateTime                 @updatedAt
-  twoFactorEnabled Boolean?                 @default(false)
-  role             String?
-  banned           Boolean?                 @default(false)
-  banReason        String?
-  banExpires       DateTime?
-  sessions         Session[]
-  accounts         Account[]
-  twofactors       TwoFactor[]
-  ledgerAccounts   LedgerAccount[]
-  ledgerJournals   LedgerJournal[]
-  settings         Setting[]
-  profile          PlayerProfile?
-  pin              UserPin?
-  island           Island?
-  payments         Payment[]
-  vaultLocks       VaultLock[]
-  emergencyUnlocks EmergencyUnlockRequest[]
+  id                String                   @id
+  name              String
+  email             String
+  emailVerified     Boolean                  @default(false)
+  image             String?
+  createdAt         DateTime                 @default(now())
+  updatedAt         DateTime                 @updatedAt
+  twoFactorEnabled  Boolean?                 @default(false)
+  role              String?
+  banned            Boolean?                 @default(false)
+  banReason         String?
+  banExpires        DateTime?
+  sessions          Session[]
+  accounts          Account[]
+  twofactors        TwoFactor[]
+  ledgerAccounts    LedgerAccount[]
+  ledgerJournals    LedgerJournal[]
+  settings          Setting[]
+  profile           PlayerProfile?
+  pin               UserPin?
+  island            Island?
+  payments          Payment[]
+  vaultLocks        VaultLock[]
+  emergencyUnlocks  EmergencyUnlockRequest[]
+  pushSubscriptions PushSubscription[]
+  notifications     Notification[]
 
   @@unique([email])
   @@map("user")
@@ -504,4 +506,76 @@ model EmergencyUnlockRequest {
   @@index([userId, createdAt(sort: Desc)])
   @@index([status, executeAt])
   @@map("emergencyUnlockRequest")
+}
+
+// --- PWA et notifications (J5) --------------------------------------------------------------
+
+/// Abonnement Web Push d'un appareil (un par navigateur installé). Supprimé quand le service
+/// d'envoi répond qu'il n'existe plus (404 ou 410).
+model PushSubscription {
+  id            String    @id
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  /// Adresse fournie par le navigateur (unique par appareil)
+  endpoint      String    @unique
+  /// Clés de chiffrement du navigateur (base64url)
+  p256dh        String
+  auth          String
+  userAgent     String?
+  createdAt     DateTime  @default(now())
+  lastSeenAt    DateTime  @default(now())
+  lastSuccessAt DateTime?
+  /// Échecs d'envoi consécutifs (autres que 404 et 410)
+  failures      Int       @default(0)
+
+  @@index([userId])
+  @@map("pushSubscription")
+}
+
+enum NotificationStatus {
+  PENDING
+  SENT
+  FAILED
+  SKIPPED
+}
+
+/// File des notifications : écrite dans la même transaction que l'opération (dépôt, retrait,
+/// fin de blocage), puis envoyée à tous les appareils du joueur. Sert aussi d'historique.
+model Notification {
+  id        BigInt             @id @default(autoincrement())
+  userId    String
+  user      User               @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  /// Par exemple deposit.succeeded, vault.released
+  kind      String
+  /// Valeurs du message (montants en texte, monnaie, lien)
+  data      Json               @default("{}")
+  status    NotificationStatus @default(PENDING)
+  attempts  Int                @default(0)
+  /// Prise en charge par un envoi (une autre ne la reprend qu'après 5 minutes)
+  claimedAt DateTime?
+  /// Appareils atteints
+  delivered Int                @default(0)
+  error     String?
+  createdAt DateTime           @default(now())
+  sentAt    DateTime?
+
+  @@index([status, createdAt])
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("notification")
+}
+
+/// Passages aux portes d'installation et de notifications, pour mesurer les abandons (9.7).
+/// Anonyme : un identifiant d'appareil tiré au hasard, jamais lié au compte.
+model GateEvent {
+  id        BigInt   @id @default(autoincrement())
+  deviceId  String
+  /// install_shown, installed, notifications_shown, notifications_granted, notifications_denied
+  event     String
+  /// ios, android, desktop
+  os        String
+  createdAt DateTime @default(now())
+
+  @@unique([deviceId, event])
+  @@index([event, createdAt])
+  @@map("gateEvent")
 }

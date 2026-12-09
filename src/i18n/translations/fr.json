@@ -104,7 +104,16 @@
         "alert": "Écart à vérifier",
         "toReview": "Paiements à vérifier",
         "see": "Voir la liste",
-        "pending": "Paiements en attente"
+        "pending": "Paiements en attente",
+        "gates": "Portes d’entrée (30 jours)",
+        "gateEvents": {
+          "install_shown": "Écran d’installation vu",
+          "installed": "Application installée",
+          "notifications_shown": "Notifications demandées",
+          "notifications_granted": "Notifications acceptées",
+          "notifications_denied": "Notifications refusées"
+        },
+        "devices": "{count} appareils"
       },
       "nav": {
         "label": "Rubriques du panel",
@@ -494,6 +503,69 @@
         "locked": "Trop de codes faux : les opérations sont bloquées pendant 15 minutes.",
         "missing": "Aucun code PIN enregistré sur ce compte. Contacte l’assistance."
       }
+    }
+  },
+  "push": {
+    "title": "Îlot",
+    "messages": {
+      "deposit.succeeded": "Dépôt reçu : {amount} sont arrivés sur ton île.",
+      "withdrawal.succeeded": "Retrait envoyé : {amount} sont partis vers ton mobile money.",
+      "withdrawal.failed": "Ton retrait n’a pas abouti : {amount} sont revenus sur ton solde.",
+      "vault.released": "Ton coffre-fort s’est ouvert : {amount} sont de nouveau disponibles.",
+      "vault.emergency_executed": "Déblocage d’urgence effectué : {amount} sont disponibles ({fee} de frais)."
+    }
+  },
+  "pwa": {
+    "offline": {
+      "metaTitle": "Hors ligne",
+      "title": "Pas de connexion",
+      "lead": "Îlot a besoin d’internet pour afficher ton solde et faire tes opérations. Vérifie ta connexion, puis réessaie.",
+      "retry": "Réessayer"
+    },
+    "install": {
+      "title": "Installe Îlot sur ton téléphone",
+      "lead": "Îlot s’utilise comme une application. Ajoute-la à ton écran d’accueil pour continuer : c’est gratuit et ça prend quelques secondes.",
+      "button": "Installer Îlot",
+      "done": "C’est installé. Ouvre Îlot depuis ton écran d’accueil.",
+      "stepsTitle": "Comment faire",
+      "iosShare": [
+        "Touche le bouton Partager (le carré avec une flèche vers le haut).",
+        "Choisis « Sur l’écran d’accueil ».",
+        "Touche « Ajouter », puis ouvre Îlot depuis ton écran d’accueil."
+      ],
+      "iosOpenSafari": "Sur iPhone, ouvre ce lien dans Safari pour installer Îlot.",
+      "prompt": [
+        "Touche le bouton « Installer Îlot ».",
+        "Si rien ne s’affiche, ouvre le menu du navigateur (⋮) et choisis « Installer l’application » ou « Ajouter à l’écran d’accueil ».",
+        "Ouvre Îlot depuis ton écran d’accueil."
+      ],
+      "desktop": [
+        "Clique sur « Installer Îlot », ou sur l’icône d’installation à droite de la barre d’adresse.",
+        "Ouvre Îlot depuis ton bureau ou ta liste d’applications."
+      ],
+      "desktopNote": "Îlot est fait pour le téléphone : tu peux aussi l’installer sur ton mobile.",
+      "unsupported": "Ce navigateur ne permet pas d’installer Îlot. Ouvre ce lien dans Chrome sur Android, ou dans Safari sur iPhone."
+    },
+    "notifications": {
+      "title": "Active les notifications",
+      "lead": "Îlot te prévient à chaque dépôt, chaque retrait et à l’ouverture de ton coffre-fort. Les notifications sont nécessaires pour continuer.",
+      "button": "Activer les notifications",
+      "pending": "Activation…",
+      "error": "L’activation n’a pas abouti. Vérifie ta connexion et réessaie.",
+      "deniedTitle": "Les notifications sont bloquées",
+      "deniedLead": "Tu as refusé les notifications. Réactive-les dans les réglages, puis reviens ici.",
+      "denied": {
+        "ios": ["Ouvre Réglages, puis Notifications.", "Choisis Îlot et active « Autoriser les notifications »."],
+        "android": ["Ouvre Paramètres, puis Applications.", "Choisis Îlot, puis Notifications, et active-les."],
+        "desktop": [
+          "Clique sur le cadenas à gauche de l’adresse.",
+          "Autorise les notifications pour Îlot, puis recharge la page."
+        ]
+      },
+      "retry": "J’ai réactivé les notifications",
+      "unsupportedTitle": "Notifications indisponibles",
+      "unsupportedIos": "Ton iPhone doit avoir iOS 16.4 ou plus pour recevoir les notifications d’Îlot. Mets-le à jour dans Réglages, Général, Mise à jour logicielle.",
+      "unsupported": "Ce navigateur ne gère pas les notifications. Installe Îlot avec Chrome sur Android, ou Safari sur iPhone."
     }
   }
 }

@@ -54,6 +54,9 @@ Tout le monde se connecte par **e-mail et mot de passe** (une seule instance Bet
 | `PAYMENT_PROVIDER`                                   | prestataire de paiement actif (`test` pour l'instant)                   |
 | `PAYMENTS_TEST_SECRET`                               | signature des événements du prestataire de test (32 caractères minimum) |
 | `CRON_SECRET`                                        | jeton des tâches planifiées Vercel Cron (32 caractères minimum)         |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`              | clés Web Push (`npx web-push generate-vapid-keys`)                      |
+| `VAPID_SUBJECT`                                      | contact donné aux services push (`mailto:` ou `https://`)               |
+| `PWA_GATES`                                          | `off` coupe les portes d'entrée (développement, tests ; jamais en prod) |
 
 Pour l'instant, `.env` pointe sur la branche **production** de Neon (une branche de développement viendra plus tard).
 
@@ -143,6 +146,27 @@ Règles qui en découlent :
   fin avant l'heure (horloge de la base) ; fin d'urgence seulement avec une demande exécutée au
   bout du délai ; une seule demande en attente par blocage ; rien ne s'efface.
 
+## Application et notifications
+
+- **PWA** : manifest (`src/app/manifest.js`, ouverture sur `/island`) et service worker Serwist
+  (`src/worker/sw.js`, servi à `/serwist/sw.js`, prérendu à la compilation). Scripts, styles,
+  polices et images en cache ; pages et données toujours lues sur le réseau (jamais un ancien
+  solde) ; sans réseau, la page « Hors ligne ».
+- **Portes d'entrée** (`src/components/pwa/`) : connexion, inscription, premier réglage et
+  écrans du joueur ne s'ouvrent que dans l'application installée (choix fait en CSS avec la
+  variante `installed:`, sans attendre JavaScript), puis avec les notifications activées sur
+  l'appareil. Instructions selon le téléphone (`src/lib/pwa/platform.js`). Toujours actives sur
+  la production Vercel ; `PWA_GATES=off` les coupe ailleurs. Sans `VAPID_PUBLIC_KEY`, la porte
+  des notifications est sautée et l'oubli est signalé dans les journaux.
+- **Mesure des abandons** : chaque appareil (identifiant anonyme tiré au hasard) est compté une
+  fois par étape ; résultat sur 30 jours dans le tableau de bord du panel.
+- **Notifications** : écrites dans la table `notification` dans la même transaction que
+  l'opération (dépôt reçu, retrait envoyé ou échoué, fin de blocage, déblocage d'urgence),
+  envoyées juste après la réponse, puis reprises par les tâches de nuit (5 essais au plus).
+  Abonnements disparus supprimés. Sans clés VAPID, rien ne part et la file attend.
+- **À tester sur de vrais téléphones** (Android avec Chrome, iPhone avec iOS 16.4 ou plus) : les
+  navigateurs de test ne savent ni installer l'application ni recevoir de notifications.
+
 ## Ajouter une migration
 
 1. Modifier `prisma/schema.prisma`.
@@ -161,7 +185,7 @@ Règles qui en découlent :
 | `pnpm test:db`          | tests de la base sur PGlite (PostgreSQL embarqué, toutes les migrations)       |
 | `pnpm test:e2e`         | parcours Playwright, ordinateur et mobile                                      |
 | `pnpm test:e2e:journey` | parcours complet (dépôt, retrait, coffre-fort) sur une base PGlite jetable     |
-| `pnpm check`            | vérification des types JSDoc (`checkJs`)                                       |
+| `pnpm check`            | vérification des types JSDoc (`checkJs`), pages et service worker              |
 | `pnpm lint`             | ESLint                                                                         |
 | `pnpm auth:generate`    | régénère les tables Better Auth dans `prisma/schema.prisma`                    |
 | `pnpm icons:generate`   | régénère favicon et icônes à partir de `src/lib/brand.js`                      |
@@ -175,10 +199,11 @@ e2e/               tests Playwright
 src/app/           pages, routes API, metadata (SEO, Open Graph, manifest)
 src/app/admin/     panel d'administration (rôle admin vérifié côté serveur)
 src/actions/       server actions
-src/components/    composants (ui, site, admin)
+src/components/    composants (ui, site, admin, pwa)
 src/views/         vues de pages
 src/i18n/          langues (fr, en) et fichiers de traduction
 src/lib/           Prisma, Better Auth, Redis, accès (dal.js), règles métier
+src/worker/        service worker (types des workers : src/worker/jsconfig.json)
 src/proxy.js       premier filtre des routes /admin
 ```
 

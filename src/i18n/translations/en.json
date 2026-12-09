@@ -104,7 +104,16 @@
         "alert": "Difference to check",
         "toReview": "Payments to check",
         "see": "See the list",
-        "pending": "Pending payments"
+        "pending": "Pending payments",
+        "gates": "Entry gates (30 days)",
+        "gateEvents": {
+          "install_shown": "Install screen seen",
+          "installed": "App installed",
+          "notifications_shown": "Notifications asked",
+          "notifications_granted": "Notifications accepted",
+          "notifications_denied": "Notifications refused"
+        },
+        "devices": "{count} devices"
       },
       "nav": {
         "label": "Panel sections",
@@ -494,6 +503,66 @@
         "locked": "Too many wrong PINs: operations are blocked for 15 minutes.",
         "missing": "No PIN is set on this account. Please contact support."
       }
+    }
+  },
+  "push": {
+    "title": "Îlot",
+    "messages": {
+      "deposit.succeeded": "Deposit received: {amount} reached your island.",
+      "withdrawal.succeeded": "Withdrawal sent: {amount} is on its way to your mobile money.",
+      "withdrawal.failed": "Your withdrawal did not go through: {amount} is back in your balance.",
+      "vault.released": "Your safe opened: {amount} is available again.",
+      "vault.emergency_executed": "Emergency unlock done: {amount} is available ({fee} fee)."
+    }
+  },
+  "pwa": {
+    "offline": {
+      "metaTitle": "Offline",
+      "title": "No connection",
+      "lead": "Îlot needs the internet to show your balance and run your operations. Check your connection, then try again.",
+      "retry": "Try again"
+    },
+    "install": {
+      "title": "Install Îlot on your phone",
+      "lead": "Îlot works like an app. Add it to your home screen to continue: it is free and takes a few seconds.",
+      "button": "Install Îlot",
+      "done": "Installed. Open Îlot from your home screen.",
+      "stepsTitle": "How to do it",
+      "iosShare": [
+        "Tap the Share button (the square with an arrow pointing up).",
+        "Choose “Add to Home Screen”.",
+        "Tap “Add”, then open Îlot from your home screen."
+      ],
+      "iosOpenSafari": "On iPhone, open this link in Safari to install Îlot.",
+      "prompt": [
+        "Tap the “Install Îlot” button.",
+        "If nothing shows up, open the browser menu (⋮) and choose “Install app” or “Add to Home screen”.",
+        "Open Îlot from your home screen."
+      ],
+      "desktop": [
+        "Click “Install Îlot”, or the install icon on the right of the address bar.",
+        "Open Îlot from your desktop or your app list."
+      ],
+      "desktopNote": "Îlot is made for phones: you can also install it on your mobile.",
+      "unsupported": "This browser cannot install Îlot. Open this link in Chrome on Android, or in Safari on iPhone."
+    },
+    "notifications": {
+      "title": "Turn on notifications",
+      "lead": "Îlot tells you about every deposit, every withdrawal and when your safe opens. Notifications are required to continue.",
+      "button": "Turn on notifications",
+      "pending": "Turning on…",
+      "error": "It did not work. Check your connection and try again.",
+      "deniedTitle": "Notifications are blocked",
+      "deniedLead": "You refused notifications. Turn them back on in your settings, then come back here.",
+      "denied": {
+        "ios": ["Open Settings, then Notifications.", "Choose Îlot and turn on “Allow Notifications”."],
+        "android": ["Open Settings, then Apps.", "Choose Îlot, then Notifications, and turn them on."],
+        "desktop": ["Click the padlock left of the address.", "Allow notifications for Îlot, then reload the page."]
+      },
+      "retry": "I turned notifications back on",
+      "unsupportedTitle": "Notifications unavailable",
+      "unsupportedIos": "Your iPhone needs iOS 16.4 or later to receive Îlot notifications. Update it in Settings, General, Software Update.",
+      "unsupported": "This browser does not support notifications. Install Îlot with Chrome on Android, or Safari on iPhone."
     }
   }
 }

@@ -7,6 +7,9 @@ import { defineConfig, devices } from '@playwright/test';
 // Le parcours complet (e2e/journey.spec.js) tourne à part, sur une base PGlite et le port 3100 :
 // `pnpm test:e2e:journey` (scripts/e2e-journey.mjs).
 const port = Number(process.env.E2E_PORT ?? 3000);
+// Les parcours testent l'application elle-même : portes d'installation et de notifications
+// coupées (un navigateur de test n'est jamais « installé »).
+process.env.PWA_GATES = 'off';
 const journey = process.env.E2E_JOURNEY === '1';
 
 export default defineConfig({

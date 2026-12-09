@@ -45,6 +45,15 @@ describe('parseServerEnv', () => {
     expect(() => parseServerEnv({ ...valid, CRON_SECRET: 'court' })).toThrow(/CRON_SECRET/);
   });
 
+  it('notifications push : clés VAPID bien formées, portes on ou off', () => {
+    const keys = { VAPID_PUBLIC_KEY: `B${'a'.repeat(86)}`, VAPID_PRIVATE_KEY: 'k'.repeat(43) };
+    expect(parseServerEnv({ ...valid, ...keys, PWA_GATES: 'off' })).toMatchObject({ PWA_GATES: 'off' });
+    expect(parseServerEnv({ ...valid, VAPID_PUBLIC_KEY: '', PWA_GATES: '' }).VAPID_PUBLIC_KEY).toBeUndefined();
+    expect(() => parseServerEnv({ ...valid, VAPID_PUBLIC_KEY: 'pas une clé' })).toThrow(/VAPID_PUBLIC_KEY/);
+    expect(() => parseServerEnv({ ...valid, VAPID_SUBJECT: 'http://exemple.org' })).toThrow(/VAPID_SUBJECT/);
+    expect(() => parseServerEnv({ ...valid, PWA_GATES: 'peut-être' })).toThrow(/PWA_GATES/);
+  });
+
   it('ignore une clé Resend vide, refuse une clé mal formée', () => {
     expect(parseServerEnv({ ...valid, RESEND_API_KEY: '', EMAIL_FROM: '' }).RESEND_API_KEY).toBeUndefined();
     expect(() => parseServerEnv({ ...valid, RESEND_API_KEY: 'abc' })).toThrow(/RESEND_API_KEY/);

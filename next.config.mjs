@@ -1,3 +1,5 @@
+import { withSerwist } from '@serwist/turbopack';
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   experimental: {
@@ -17,4 +19,5 @@ const nextConfig = {
   },
 };
 
-export default nextConfig;
+// Serwist (service worker de la PWA, J5) : garde esbuild hors du paquet serveur.
+export default withSerwist(nextConfig);

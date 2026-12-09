@@ -4,7 +4,8 @@ import { prisma } from '../prisma.js';
 import { getBalances } from '../ledger/balances.js';
 import { getEmergencyDelayHours, getFeeConfig, getVaultRules } from '../settings.js';
 import { intlLocales } from '../../i18n/config.js';
-import { getVault, settleVault } from './service.js';
+import { getVault } from './service.js';
+import { settlePlayerVault } from './settle.js';
 
 // Données communes des écrans Coffre-fort et Déblocage d'urgence. Les blocages du joueur
 // arrivés à échéance sont d'abord traités (sans attendre la tâche de la nuit).
@@ -15,7 +16,7 @@ import { getVault, settleVault } from './service.js';
 export async function loadVaultScreen(locale) {
   const { session, profile } = await requireProfile();
   const userId = session.user.id;
-  await settleVault({ userId });
+  await settlePlayerVault(userId);
   const [vault, balances, rules, fees, delayHours] = await Promise.all([
     getVault(userId),
     getBalances(prisma, userId, profile.currencyCode),

@@ -8,6 +8,7 @@ import { depositJournal, withdrawalHoldJournal, withdrawalSettleJournal } from '
 import { InsufficientFundsError, postJournal, reverseJournal } from '../ledger/post.js';
 import { getBalances } from '../ledger/balances.js';
 import { checkPaymentLimit, paymentQuote, storedQuote } from './quote.js';
+import { queueNotification } from '../push/queue.js';
 
 // Paiements mobile money : machine à états, notifications des fournisseurs, écritures au ledger.
 //
@@ -238,6 +239,11 @@ async function failPayment(tx, payment, reason) {
       idempotencyKey: `payment:${payment.id}:release`,
       metadata: { paymentId: payment.id, reason },
     }));
+    await queueNotification(tx, {
+      userId: payment.userId,
+      kind: 'withdrawal.failed',
+      data: { paymentId: payment.id, amount: payment.ledgerAmount, currency: payment.currency },
+    });
   }
   return tx.payment.update({
     where: { id: payment.id },
@@ -265,6 +271,15 @@ async function succeedPayment(tx, payment) {
       : withdrawalSettleJournal({ ...base, quote: quotes.withdrawal });
   const { journalId } = await postJournal(tx, journal);
   if (payment.kind === 'DEPOSIT') await raiseRecord(tx, payment.userId, payment.currency);
+  await queueNotification(tx, {
+    userId: payment.userId,
+    kind: payment.kind === 'DEPOSIT' ? 'deposit.succeeded' : 'withdrawal.succeeded',
+    data: {
+      paymentId: payment.id,
+      amount: payment.kind === 'DEPOSIT' ? payment.ledgerAmount : payment.providerAmount,
+      currency: payment.currency,
+    },
+  });
   return tx.payment.update({
     where: { id: payment.id },
     data: { status: 'SUCCEEDED', settleJournalId: journalId, completedAt: new Date() },

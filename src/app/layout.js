@@ -5,6 +5,7 @@ import { locales, ogLocales } from '@/i18n/config';
 import { getLocale } from '@/i18n/server';
 import { loadTranslations } from '@/i18n/translations';
 import { getSiteUrl, SITE_NAME, THEME_COLOR } from '@/lib/site';
+import { ServiceWorker } from '@/components/pwa/service-worker';
 
 // La langue vient du cookie de préférence : les pages sont rendues à chaque requête.
 export const instant = false;
@@ -46,7 +47,10 @@ export default async function RootLayout({ children }) {
   const locale = await getLocale();
   return (
     <html lang={locale} className={`${fontVariables} h-full antialiased`}>
-      <body className="flex min-h-full flex-col bg-foam text-ink">{children}</body>
+      <body className="flex min-h-full flex-col bg-foam text-ink">
+        {children}
+        <ServiceWorker enabled={process.env.NODE_ENV === 'production'} />
+      </body>
     </html>
   );
 }

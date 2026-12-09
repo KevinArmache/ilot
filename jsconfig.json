@@ -17,5 +17,5 @@
     "types": ["node"]
   },
   "include": ["src/**/*.js", "src/**/*.jsx", "scripts/**/*.mjs", "e2e/**/*.js", "*.mjs"],
-  "exclude": ["node_modules", ".next"]
+  "exclude": ["node_modules", ".next", "src/worker"]
 }

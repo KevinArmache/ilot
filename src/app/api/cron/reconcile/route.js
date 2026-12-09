@@ -1,6 +1,7 @@
 import { refuseUnlessCron } from '@/lib/cron';
 import { getActiveProvider } from '@/lib/payments/active';
 import { runReconciliation } from '@/lib/payments/reconcile';
+import { drainNotifications } from '@/lib/push/deliver';
 
 // Rapprochement quotidien, lancé par Vercel Cron (vercel.json).
 
@@ -9,5 +10,7 @@ export async function GET(request) {
   const refused = refuseUnlessCron(request);
   if (refused) return refused;
   const report = await runReconciliation({ provider: getActiveProvider() });
-  return Response.json({ ok: report.ok, needsReview: report.needsReview, ledgerOk: report.ledgerOk });
+  // Notifications restées en file (envoi immédiat interrompu) : nouvel essai.
+  const notifications = await drainNotifications();
+  return Response.json({ ok: report.ok, needsReview: report.needsReview, ledgerOk: report.ledgerOk, notifications });
 }

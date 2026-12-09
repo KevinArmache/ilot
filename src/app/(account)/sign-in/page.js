@@ -3,6 +3,7 @@ import { signInAction } from '@/actions/account';
 import { getSession } from '@/lib/dal';
 import { getTranslations } from '@/i18n/server';
 import { AccountForm } from '@/components/account/account-form';
+import { PwaGate } from '@/components/pwa/pwa-gate';
 import { AccountLink, AccountView } from '@/views/account-view';
 
 export async function generateMetadata() {
@@ -22,31 +23,33 @@ export default async function SignInPage({ searchParams }) {
   const [{ account }, params] = await Promise.all([getTranslations(), searchParams]);
   const { fields, signIn } = account;
   return (
-    <AccountView
-      title={signIn.title}
-      lead={signIn.lead}
-      footer={
-        <>
-          <AccountLink href="/forgot-password" label={signIn.forgot} />
-          <AccountLink question={signIn.noAccount} href="/sign-up" label={signIn.signUpLink} />
-        </>
-      }
-    >
-      <AccountForm
-        action={signInAction}
-        notice={params.reset === '1' ? signIn.resetDone : undefined}
-        copy={{ submit: signIn.submit, pending: signIn.pending }}
-        fields={[
-          { name: 'email', type: 'email', label: fields.email, autoComplete: 'email', maxLength: 254 },
-          {
-            name: 'password',
-            type: 'password',
-            label: fields.password,
-            autoComplete: 'current-password',
-            maxLength: 128,
-          },
-        ]}
-      />
-    </AccountView>
+    <PwaGate>
+      <AccountView
+        title={signIn.title}
+        lead={signIn.lead}
+        footer={
+          <>
+            <AccountLink href="/forgot-password" label={signIn.forgot} />
+            <AccountLink question={signIn.noAccount} href="/sign-up" label={signIn.signUpLink} />
+          </>
+        }
+      >
+        <AccountForm
+          action={signInAction}
+          notice={params.reset === '1' ? signIn.resetDone : undefined}
+          copy={{ submit: signIn.submit, pending: signIn.pending }}
+          fields={[
+            { name: 'email', type: 'email', label: fields.email, autoComplete: 'email', maxLength: 254 },
+            {
+              name: 'password',
+              type: 'password',
+              label: fields.password,
+              autoComplete: 'current-password',
+              maxLength: 128,
+            },
+          ]}
+        />
+      </AccountView>
+    </PwaGate>
   );
 }

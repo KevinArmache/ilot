@@ -1,6 +1,7 @@
 import { getProviderById } from '@/lib/payments/active';
 import { WebhookSignatureError } from '@/lib/payments/provider';
 import { applyProviderEvent } from '@/lib/payments/service';
+import { deliverSoon } from '@/lib/push/soon';
 
 // Notifications des fournisseurs de paiement (webhooks) : /api/payments/<fournisseur>/webhook.
 // La signature est vérifiée avant toute lecture ; une même notification ne s'applique qu'une fois.
@@ -33,5 +34,6 @@ export async function POST(request, { params }) {
   }
 
   const { outcome } = await applyProviderEvent(provider.id, event);
+  if (outcome === 'applied') deliverSoon();
   return Response.json({ received: true, outcome });
 }
