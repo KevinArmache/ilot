@@ -40,6 +40,7 @@ test.describe('panel d’administration', () => {
     await page.getByLabel('E-mail').fill('nobody@example.com');
     await page.getByLabel('Mot de passe').fill('wrong-password-123');
     await page.getByRole('button', { name: 'Se connecter' }).click();
-    await expect(page.getByRole('alert')).toHaveText('E-mail ou mot de passe incorrect.');
+    // Limité au formulaire : Next.js ajoute aussi son propre élément role="alert" (annonce des navigations).
+    await expect(page.locator('form').getByRole('alert')).toHaveText('E-mail ou mot de passe incorrect.');
   });
 });
