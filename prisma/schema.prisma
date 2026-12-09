@@ -2,6 +2,8 @@
 // Les modèles Better Auth (User, Session, Account, Verification, TwoFactor, RateLimit)
 // sont générés par le CLI Better Auth (`pnpm auth:generate`).
 // Montants : toujours en BigInt, dans la plus petite unité de la monnaie (jamais Float).
+// Ledger : garde-fous dans la base (triggers et contraintes de la migration *_ledger) :
+// écritures, journaux et réglages immuables, journaux équilibrés, soldes tenus par trigger.
 
 generator client {
   provider = "prisma-client-js"
@@ -12,23 +14,26 @@ datasource db {
 }
 
 model User {
-  id                  String      @id
+  id                  String          @id
   name                String
   email               String
-  emailVerified       Boolean     @default(false)
+  emailVerified       Boolean         @default(false)
   image               String?
-  createdAt           DateTime    @default(now())
-  updatedAt           DateTime    @updatedAt
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
   phoneNumber         String?
   phoneNumberVerified Boolean?
-  twoFactorEnabled    Boolean?    @default(false)
+  twoFactorEnabled    Boolean?        @default(false)
   role                String?
-  banned              Boolean?    @default(false)
+  banned              Boolean?        @default(false)
   banReason           String?
   banExpires          DateTime?
   sessions            Session[]
   accounts            Account[]
   twofactors          TwoFactor[]
+  ledgerAccounts      LedgerAccount[]
+  ledgerJournals      LedgerJournal[]
+  settings            Setting[]
 
   @@unique([email])
   @@unique([phoneNumber])
@@ -107,4 +112,104 @@ model RateLimit {
 
   @@unique([key])
   @@map("rateLimit")
+}
+
+// --- Ledger : comptabilité en partie double ---------------------------------------------
+// Solde d'un compte = somme de ses lignes ; chaque journal fait 0 dans chaque monnaie.
+// Joueurs et revenus positifs ; contreparties (PARTNER_FLOAT, IN_TRANSIT) négatives.
+
+enum LedgerAccountKind {
+  USER_AVAILABLE
+  USER_LOCKED
+  FEES_DEPOSIT
+  FEES_WITHDRAWAL
+  FEES_EMERGENCY
+  SHOP_REVENUE
+  PARTNER_FLOAT
+  IN_TRANSIT
+}
+
+enum LedgerJournalKind {
+  DEPOSIT
+  WITHDRAWAL
+  LOCK
+  UNLOCK
+  EMERGENCY_UNLOCK
+  PURCHASE
+  REVERSAL
+  ADJUSTMENT
+}
+
+model LedgerAccount {
+  id            String            @id
+  /// Clé lisible et unique : user_available:CDF:<userId>, fees_deposit:CDF…
+  key           String            @unique
+  kind          LedgerAccountKind
+  /// Code ISO 4217
+  currency      String            @db.Char(3)
+  userId        String?
+  user          User?             @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  /// Tenu par trigger à chaque ligne : ne jamais l'écrire directement
+  balance       BigInt            @default(0)
+  allowNegative Boolean           @default(false)
+  createdAt     DateTime          @default(now())
+  entries       LedgerEntry[]
+
+  @@unique([id, currency])
+  @@index([userId])
+  @@map("ledgerAccount")
+}
+
+model LedgerJournal {
+  id             String            @id
+  kind           LedgerJournalKind
+  idempotencyKey String            @unique
+  /// Empreinte SHA-256 du contenu financier (type, lignes, annulation)
+  payloadHash    String            @db.Char(64)
+  /// Journal annulé par cette écriture inverse (une seule annulation possible)
+  reversesId     String?           @unique
+  reverses       LedgerJournal?    @relation("LedgerReversal", fields: [reversesId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reversedBy     LedgerJournal?    @relation("LedgerReversal")
+  /// Taux et mode appliqués, références externes
+  metadata       Json              @default("{}")
+  createdById    String?
+  createdBy      User?             @relation(fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdAt      DateTime          @default(now())
+  entries        LedgerEntry[]
+
+  @@index([createdAt])
+  @@map("ledgerJournal")
+}
+
+model LedgerEntry {
+  id        BigInt        @id @default(autoincrement())
+  journalId String
+  journal   LedgerJournal @relation(fields: [journalId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  accountId String
+  /// Même monnaie que le compte (clé étrangère composite)
+  currency  String        @db.Char(3)
+  account   LedgerAccount @relation(fields: [accountId, currency], references: [id, currency], onDelete: Restrict, onUpdate: Restrict)
+  /// Montant signé, jamais nul
+  amount    BigInt
+  createdAt DateTime      @default(now())
+
+  @@index([journalId])
+  @@index([accountId])
+  @@map("ledgerEntry")
+}
+
+/// Réglages avec historique : on ajoute une ligne à chaque changement, la valeur en vigueur
+/// est la plus récente dont validFrom est passé.
+model Setting {
+  id          BigInt   @id @default(autoincrement())
+  key         String
+  value       Json
+  validFrom   DateTime @default(now())
+  note        String?
+  createdById String?
+  createdBy   User?    @relation(fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdAt   DateTime @default(now())
+
+  @@index([key, validFrom(sort: Desc)])
+  @@map("setting")
 }
