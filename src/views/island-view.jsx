@@ -16,6 +16,7 @@ import { SITE_NAME } from '@/lib/site';
  *   record: string,
  *   nextMilestone: string,
  *   house: { name: string, extraFloors: string | null },
+ *   vault: { locked: string | null, detail: string, emergency: string | null },
  *   paymentsOpen: boolean,
  *   testMode: string | null,
  *   payments: { id: string, label: string, amount: string, status: string, date: string, dateTime: string }[],
@@ -29,6 +30,7 @@ export function IslandView({
   record,
   nextMilestone,
   house,
+  vault,
   paymentsOpen,
   testMode,
   payments,
@@ -108,6 +110,24 @@ export function IslandView({
             </p>
           </div>
 
+          <Link
+            href="/vault"
+            className="block rounded-[var(--radius-card)] border border-sand-deep bg-sand/50 px-6 py-4 transition-colors hover:bg-sand/80"
+          >
+            <span className="flex items-baseline justify-between gap-4">
+              <span className="text-sm font-semibold text-ink">{island.vault.title}</span>
+              {vault.locked ? (
+                <span className="font-semibold text-ink tabular-nums">{vault.locked}</span>
+              ) : (
+                <span className="text-sm font-semibold text-lagoon">{island.vault.open}</span>
+              )}
+            </span>
+            <span className="mt-1 block text-sm text-mist">{vault.detail}</span>
+            {vault.emergency ? (
+              <span className="mt-1 block text-sm font-medium text-alert">{vault.emergency}</span>
+            ) : null}
+          </Link>
+
           {paymentsOpen ? (
             <div className="space-y-3">
               <Button href="/deposit" size="lg" className="w-full">
@@ -163,6 +183,15 @@ export function IslandView({
               </ul>
             </section>
           ) : null}
+
+          <p className="text-center">
+            <Link
+              href="/help"
+              className="text-sm font-semibold text-lagoon underline-offset-4 hover:text-lagoon-deep hover:underline"
+            >
+              {island.help}
+            </Link>
+          </p>
         </section>
       </main>
     </div>

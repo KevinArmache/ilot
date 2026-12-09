@@ -14,16 +14,16 @@ datasource db {
 }
 
 model User {
-  id               String          @id
+  id               String                   @id
   name             String
   email            String
-  emailVerified    Boolean         @default(false)
+  emailVerified    Boolean                  @default(false)
   image            String?
-  createdAt        DateTime        @default(now())
-  updatedAt        DateTime        @updatedAt
-  twoFactorEnabled Boolean?        @default(false)
+  createdAt        DateTime                 @default(now())
+  updatedAt        DateTime                 @updatedAt
+  twoFactorEnabled Boolean?                 @default(false)
   role             String?
-  banned           Boolean?        @default(false)
+  banned           Boolean?                 @default(false)
   banReason        String?
   banExpires       DateTime?
   sessions         Session[]
@@ -36,6 +36,8 @@ model User {
   pin              UserPin?
   island           Island?
   payments         Payment[]
+  vaultLocks       VaultLock[]
+  emergencyUnlocks EmergencyUnlockRequest[]
 
   @@unique([email])
   @@map("user")
@@ -162,23 +164,26 @@ model LedgerAccount {
 }
 
 model LedgerJournal {
-  id             String            @id
-  kind           LedgerJournalKind
-  idempotencyKey String            @unique
+  id              String                  @id
+  kind            LedgerJournalKind
+  idempotencyKey  String                  @unique
   /// Empreinte SHA-256 du contenu financier (type, lignes, annulation)
-  payloadHash    String            @db.Char(64)
+  payloadHash     String                  @db.Char(64)
   /// Journal annulé par cette écriture inverse (une seule annulation possible)
-  reversesId     String?           @unique
-  reverses       LedgerJournal?    @relation("LedgerReversal", fields: [reversesId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  reversedBy     LedgerJournal?    @relation("LedgerReversal")
+  reversesId      String?                 @unique
+  reverses        LedgerJournal?          @relation("LedgerReversal", fields: [reversesId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reversedBy      LedgerJournal?          @relation("LedgerReversal")
   /// Taux et mode appliqués, références externes
-  metadata       Json              @default("{}")
-  createdById    String?
-  createdBy      User?             @relation(fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  createdAt      DateTime          @default(now())
-  entries        LedgerEntry[]
-  paymentHold    Payment?          @relation("PaymentHold")
-  paymentSettle  Payment?          @relation("PaymentSettle")
+  metadata        Json                    @default("{}")
+  createdById     String?
+  createdBy       User?                   @relation(fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdAt       DateTime                @default(now())
+  entries         LedgerEntry[]
+  paymentHold     Payment?                @relation("PaymentHold")
+  paymentSettle   Payment?                @relation("PaymentSettle")
+  vaultLock       VaultLock?              @relation("VaultLockStart")
+  vaultRelease    VaultLock?              @relation("VaultLockRelease")
+  emergencyUnlock EmergencyUnlockRequest? @relation("EmergencyUnlockJournal")
 
   @@index([createdAt])
   @@map("ledgerJournal")
@@ -236,6 +241,7 @@ model Currency {
   countries      Country[]
   profiles       PlayerProfile[]
   islands        Island[]
+  vaultLocks     VaultLock[]
 
   @@map("currency")
 }
@@ -420,4 +426,82 @@ model PaymentEvent {
   @@unique([provider, eventId])
   @@index([paymentId])
   @@map("paymentEvent")
+}
+
+// --- Coffre-fort (J4) ---------------------------------------------------------------------
+
+enum VaultLockStatus {
+  ACTIVE
+  RELEASED
+  EMERGENCY_RELEASED
+}
+
+enum EmergencyUnlockStatus {
+  PENDING
+  CANCELLED
+  EXECUTED
+  SUPERSEDED
+}
+
+/// Somme bloquée jusqu'à une date choisie par le joueur. Elle ne peut ni être retirée ni servir
+/// à la boutique. Montant, date et écriture de départ figés (garde-fou dans la base).
+model VaultLock {
+  id               String                   @id
+  userId           String
+  user             User                     @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  currency         String                   @db.Char(3)
+  currencyRef      Currency                 @relation(fields: [currency], references: [code], onDelete: Restrict, onUpdate: Restrict)
+  amount           BigInt
+  /// Jour choisi, dans le calendrier du pays du joueur
+  unlockDate       DateTime                 @db.Date
+  /// Fuseau IANA du pays au moment du blocage
+  timeZone         String
+  /// Minuit, heure locale, du jour choisi : l'argent redevient disponible à cet instant
+  unlockAt         DateTime
+  status           VaultLockStatus          @default(ACTIVE)
+  /// Clé du formulaire : un double envoi ne bloque qu'une fois
+  idempotencyKey   String                   @unique
+  lockJournalId    String                   @unique
+  lockJournal      LedgerJournal            @relation("VaultLockStart", fields: [lockJournalId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  /// Fin du blocage : à la date prévue, ou déblocage d'urgence exécuté
+  releaseJournalId String?                  @unique
+  releaseJournal   LedgerJournal?           @relation("VaultLockRelease", fields: [releaseJournalId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  releasedAt       DateTime?
+  createdAt        DateTime                 @default(now())
+  updatedAt        DateTime                 @updatedAt
+  emergencyUnlocks EmergencyUnlockRequest[]
+
+  @@index([userId, status])
+  @@index([status, unlockAt])
+  @@map("vaultLock")
+}
+
+/// Déblocage d'urgence : exécuté après un délai (48 h par défaut), annulable jusque-là. Les
+/// frais sont calculés à la demande, au taux en vigueur, et pris sur la somme débloquée.
+model EmergencyUnlockRequest {
+  id             String                @id
+  lockId         String
+  lock           VaultLock             @relation(fields: [lockId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  userId         String
+  user           User                  @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  status         EmergencyUnlockStatus @default(PENDING)
+  /// Montant bloqué, frais et somme rendue au disponible
+  amount         BigInt
+  fee            BigInt
+  released       BigInt
+  feeRateBps     Int
+  /// Fin du délai : exécution à partir de cet instant
+  executeAt      DateTime
+  idempotencyKey String                @unique
+  journalId      String?               @unique
+  journal        LedgerJournal?        @relation("EmergencyUnlockJournal", fields: [journalId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cancelledAt    DateTime?
+  executedAt     DateTime?
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+
+  @@index([lockId])
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([status, executeAt])
+  @@map("emergencyUnlockRequest")
 }

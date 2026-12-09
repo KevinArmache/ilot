@@ -293,6 +293,14 @@
         "EXPIRED": "expiré",
         "REVERSED": "annulé"
       }
+    },
+    "help": "Aide",
+    "vault": {
+      "title": "Coffre-fort",
+      "empty": "Bloque une partie de ton épargne jusqu’à la date de ton choix.",
+      "next": "Prochaine ouverture le {date}",
+      "emergency": "Déblocage d’urgence prévu le {date}",
+      "open": "Ouvrir le coffre-fort"
     }
   },
   "payments": {
@@ -370,6 +378,120 @@
       "pin": {
         "wrong": "Code PIN incorrect. Encore {count} essai(s) avant le blocage.",
         "locked": "Trop de codes faux : les retraits sont bloqués pendant 15 minutes.",
+        "missing": "Aucun code PIN enregistré sur ce compte. Contacte l’assistance."
+      }
+    }
+  },
+  "vault": {
+    "metaTitle": "Coffre-fort",
+    "title": "Coffre-fort",
+    "lead": "Bloque une partie de ton épargne jusqu’à une date. Elle reste à toi et fait toujours grandir ton île, mais tu ne peux ni la retirer ni la dépenser avant ce jour.",
+    "available": "Disponible : {amount}",
+    "created": "C’est fait : ton argent est au coffre-fort.",
+    "form": {
+      "title": "Bloquer de l’argent",
+      "amount": "Montant à bloquer",
+      "amountHint": "Pris sur ton solde disponible, sans frais.",
+      "all": "Tout bloquer",
+      "date": "Jusqu’au",
+      "dateHint": "L’argent revient dans ton solde disponible ce jour-là, à minuit (heure de ton pays).",
+      "pin": "Code PIN",
+      "pinHint": "Ton code à 4 chiffres confirme le blocage.",
+      "summary": "Récapitulatif",
+      "summaryLine": "{amount} bloqués jusqu’au {date}.",
+      "summaryEmpty": "Choisis un montant et une date.",
+      "warning": "Avant cette date, la seule façon de récupérer cet argent est le déblocage d’urgence : {rate} de frais et {hours} h d’attente.",
+      "submit": "Bloquer",
+      "pending": "Blocage…"
+    },
+    "active": {
+      "title": "Au coffre-fort",
+      "empty": "Rien n’est bloqué pour l’instant.",
+      "until": "jusqu’au {date}",
+      "emergency": "Déblocage d’urgence prévu le {date}"
+    },
+    "history": {
+      "title": "Blocages terminés",
+      "released": "Débloqué le {date}",
+      "emergency": "Débloqué en urgence le {date}, {fee} de frais"
+    },
+    "helpLink": "Besoin de cet argent avant la date ?",
+    "errors": {
+      "amount": "Saisis un montant valable, par exemple 10 000.",
+      "date_invalid": "Choisis une date valable.",
+      "date_too_soon": "Choisis une date à partir du {date}.",
+      "date_too_far": "Choisis une date jusqu’au {date} au plus tard.",
+      "too_many_locks": "Tu as déjà {count} blocages en cours, c’est le maximum.",
+      "insufficient_funds": "Ton solde disponible ne suffit pas pour ce blocage.",
+      "expiredForm": "Le formulaire a expiré. Recharge la page et recommence.",
+      "tooManyAttempts": "Trop de demandes. Réessaie dans une minute.",
+      "pin": {
+        "wrong": "Code PIN incorrect. Encore {count} essai(s) avant le blocage.",
+        "locked": "Trop de codes faux : les opérations sont bloquées pendant 15 minutes.",
+        "missing": "Aucun code PIN enregistré sur ce compte. Contacte l’assistance."
+      }
+    }
+  },
+  "help": {
+    "metaTitle": "Aide",
+    "title": "Aide",
+    "lead": "Les réponses aux questions les plus fréquentes.",
+    "questions": [
+      {
+        "question": "Combien coûte Îlot ?",
+        "answer": "Îlot prend {deposit} sur chaque dépôt et {withdrawal} sur chaque retrait. Un déblocage d’urgence coûte {emergency} de la somme débloquée. Ce sont les seuls frais d’Îlot ; ton opérateur mobile money peut ajouter les siens."
+      },
+      {
+        "question": "Mon argent m’appartient-il ?",
+        "answer": "Oui. Tu peux retirer ton solde disponible quand tu veux, vers ton numéro mobile money. Seul l’argent que tu as bloqué attend sa date."
+      },
+      {
+        "question": "Comment marche le coffre-fort ?",
+        "answer": "Tu bloques une somme jusqu’à une date. Ce jour-là, à minuit (heure de ton pays), elle revient toute seule dans ton solde disponible, sans frais."
+      },
+      {
+        "question": "Mon dépôt reste en attente, que faire ?",
+        "answer": "Valide le paiement sur ton téléphone avec ton code mobile money. Sans validation, la demande expire au bout de 30 minutes et rien n’est prélevé."
+      }
+    ],
+    "emergency": {
+      "title": "J’ai besoin de mon argent bloqué avant la date",
+      "text": "C’est possible avec le déblocage d’urgence : {rate} de frais, pris sur la somme débloquée, et {hours} h d’attente pendant lesquelles tu peux annuler sans frais.",
+      "link": "Demander un déblocage d’urgence"
+    }
+  },
+  "emergency": {
+    "metaTitle": "Déblocage d’urgence",
+    "title": "Déblocage d’urgence",
+    "lead": "Tu récupères un blocage avant sa date. Les frais de {rate} sont pris sur la somme débloquée. L’argent arrive dans ton solde disponible {hours} h après ta demande ; d’ici là, tu peux annuler sans frais.",
+    "back": "Retour à l’aide",
+    "none": "Tu n’as aucun argent bloqué.",
+    "requested": "Demande enregistrée. Tu peux l’annuler jusqu’à son exécution.",
+    "cancelled": "Demande annulée : ton argent reste bloqué jusqu’à sa date, sans frais.",
+    "lock": "{amount} jusqu’au {date}",
+    "fee": "Frais ({rate})",
+    "released": "Tu récupères",
+    "when": "Disponible le",
+    "endsSooner": "Ce blocage se termine avant la fin du délai : il sera débloqué sans frais le {date}.",
+    "pin": "Code PIN",
+    "pinHint": "Ton code à 4 chiffres confirme la demande.",
+    "submit": "Demander le déblocage",
+    "pending": "Envoi…",
+    "pendingTitle": "Déblocage prévu le {date}",
+    "pendingText": "Tu récupéreras {released} ({fee} de frais).",
+    "cancel": "Annuler la demande",
+    "cancelPending": "Annulation…",
+    "errors": {
+      "not_found": "Ce blocage est introuvable.",
+      "not_active": "Ce blocage est déjà terminé.",
+      "already_requested": "Une demande est déjà en cours pour ce blocage.",
+      "ends_sooner": "Ce blocage se termine avant la fin du délai : il sera débloqué sans frais à sa date.",
+      "not_pending": "Cette demande n’est plus en attente.",
+      "expiredForm": "Le formulaire a expiré. Recharge la page et recommence.",
+      "tooManyAttempts": "Trop de demandes. Réessaie dans une minute.",
+      "pin": {
+        "wrong": "Code PIN incorrect. Encore {count} essai(s) avant le blocage.",
+        "locked": "Trop de codes faux : les opérations sont bloquées pendant 15 minutes.",
         "missing": "Aucun code PIN enregistré sur ce compte. Contacte l’assistance."
       }
     }

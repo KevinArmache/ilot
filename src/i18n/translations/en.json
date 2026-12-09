@@ -293,6 +293,14 @@
         "EXPIRED": "expired",
         "REVERSED": "reversed"
       }
+    },
+    "help": "Help",
+    "vault": {
+      "title": "Safe",
+      "empty": "Lock part of your savings until a date you choose.",
+      "next": "Next opening on {date}",
+      "emergency": "Emergency unlock planned on {date}",
+      "open": "Open the safe"
     }
   },
   "payments": {
@@ -371,6 +379,120 @@
         "wrong": "Wrong PIN code. {count} attempt(s) left before it locks.",
         "locked": "Too many wrong codes: withdrawals are locked for 15 minutes.",
         "missing": "No PIN code is set on this account. Please contact support."
+      }
+    }
+  },
+  "vault": {
+    "metaTitle": "Safe",
+    "title": "Safe",
+    "lead": "Lock part of your savings until a date. It stays yours and still grows your island, but you can neither withdraw nor spend it before that day.",
+    "available": "Available: {amount}",
+    "created": "Done: your money is in the safe.",
+    "form": {
+      "title": "Lock money",
+      "amount": "Amount to lock",
+      "amountHint": "Taken from your available balance, free of charge.",
+      "all": "Lock everything",
+      "date": "Until",
+      "dateHint": "The money returns to your available balance that day at midnight (your country’s time).",
+      "pin": "PIN",
+      "pinHint": "Your 4-digit code confirms the lock.",
+      "summary": "Summary",
+      "summaryLine": "{amount} locked until {date}.",
+      "summaryEmpty": "Choose an amount and a date.",
+      "warning": "Before that date, the only way to get this money back is an emergency unlock: {rate} fee and a {hours}-hour wait.",
+      "submit": "Lock",
+      "pending": "Locking…"
+    },
+    "active": {
+      "title": "In the safe",
+      "empty": "Nothing is locked yet.",
+      "until": "until {date}",
+      "emergency": "Emergency unlock planned on {date}"
+    },
+    "history": {
+      "title": "Finished locks",
+      "released": "Unlocked on {date}",
+      "emergency": "Emergency unlock on {date}, {fee} fee"
+    },
+    "helpLink": "Need this money before the date?",
+    "errors": {
+      "amount": "Enter a valid amount, for example 10,000.",
+      "date_invalid": "Choose a valid date.",
+      "date_too_soon": "Choose a date from {date} onwards.",
+      "date_too_far": "Choose a date no later than {date}.",
+      "too_many_locks": "You already have {count} active locks, the maximum.",
+      "insufficient_funds": "Your available balance is not enough for this lock.",
+      "expiredForm": "The form has expired. Reload the page and try again.",
+      "tooManyAttempts": "Too many requests. Try again in a minute.",
+      "pin": {
+        "wrong": "Wrong PIN. {count} attempt(s) left before it locks.",
+        "locked": "Too many wrong PINs: operations are blocked for 15 minutes.",
+        "missing": "No PIN is set on this account. Please contact support."
+      }
+    }
+  },
+  "help": {
+    "metaTitle": "Help",
+    "title": "Help",
+    "lead": "Answers to the most common questions.",
+    "questions": [
+      {
+        "question": "How much does Îlot cost?",
+        "answer": "Îlot takes {deposit} on each deposit and {withdrawal} on each withdrawal. An emergency unlock costs {emergency} of the amount unlocked. These are Îlot’s only fees; your mobile money operator may add its own."
+      },
+      {
+        "question": "Is my money mine?",
+        "answer": "Yes. You can withdraw your available balance whenever you want, to your mobile money number. Only the money you locked waits for its date."
+      },
+      {
+        "question": "How does the safe work?",
+        "answer": "You lock an amount until a date. That day at midnight (your country’s time), it returns to your available balance on its own, free of charge."
+      },
+      {
+        "question": "My deposit is still pending. What should I do?",
+        "answer": "Confirm the payment on your phone with your mobile money code. Without confirmation, the request expires after 30 minutes and nothing is charged."
+      }
+    ],
+    "emergency": {
+      "title": "I need my locked money before the date",
+      "text": "You can use an emergency unlock: a {rate} fee taken from the amount unlocked, and a {hours}-hour wait during which you can cancel for free.",
+      "link": "Request an emergency unlock"
+    }
+  },
+  "emergency": {
+    "metaTitle": "Emergency unlock",
+    "title": "Emergency unlock",
+    "lead": "Get a lock back before its date. The {rate} fee is taken from the amount unlocked. The money reaches your available balance {hours} hours after your request; until then, you can cancel for free.",
+    "back": "Back to help",
+    "none": "You have no locked money.",
+    "requested": "Request saved. You can cancel it until it runs.",
+    "cancelled": "Request cancelled: your money stays locked until its date, free of charge.",
+    "lock": "{amount} until {date}",
+    "fee": "Fee ({rate})",
+    "released": "You get",
+    "when": "Available on",
+    "endsSooner": "This lock ends before the waiting period: it will be unlocked for free on {date}.",
+    "pin": "PIN",
+    "pinHint": "Your 4-digit code confirms the request.",
+    "submit": "Request the unlock",
+    "pending": "Sending…",
+    "pendingTitle": "Unlock planned on {date}",
+    "pendingText": "You will get {released} ({fee} fee).",
+    "cancel": "Cancel the request",
+    "cancelPending": "Cancelling…",
+    "errors": {
+      "not_found": "This lock cannot be found.",
+      "not_active": "This lock has already ended.",
+      "already_requested": "A request is already pending for this lock.",
+      "ends_sooner": "This lock ends before the waiting period: it will be unlocked for free on its date.",
+      "not_pending": "This request is no longer pending.",
+      "expiredForm": "The form has expired. Reload the page and try again.",
+      "tooManyAttempts": "Too many requests. Try again in a minute.",
+      "pin": {
+        "wrong": "Wrong PIN. {count} attempt(s) left before it locks.",
+        "locked": "Too many wrong PINs: operations are blocked for 15 minutes.",
+        "missing": "No PIN is set on this account. Please contact support."
       }
     }
   }

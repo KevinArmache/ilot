@@ -1,21 +1,23 @@
 import Link from 'next/link';
 
 /**
- * Carte d'un écran de paiement : retour à l'île, titre, introduction, contenu.
+ * Carte d'un écran du joueur (paiements, coffre-fort, aide) : lien de retour, titre,
+ * introduction, contenu.
  *
  * @param {{
  *   title: string,
  *   lead?: string,
  *   backLabel: string,
+ *   backHref?: string,
  *   testMode?: string | null,
  *   children?: import('react').ReactNode,
  * }} props
  */
-export function PaymentScreen({ title, lead, backLabel, testMode, children }) {
+export function PaymentScreen({ title, lead, backLabel, backHref = '/island', testMode, children }) {
   return (
     <div>
       <Link
-        href="/island"
+        href={backHref}
         className="text-sm font-semibold text-lagoon underline-offset-4 hover:text-lagoon-deep hover:underline"
       >
         ← {backLabel}

@@ -26,4 +26,6 @@ export const PRIVATE_PATHS = [
   '/deposit',
   '/withdraw',
   '/payments',
+  '/vault',
+  '/help',
 ];

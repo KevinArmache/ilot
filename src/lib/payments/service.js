@@ -2,6 +2,7 @@ import 'server-only';
 import { randomInt, randomUUID } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../prisma.js';
+import { inTransaction } from '../transaction.js';
 import { getDepositExpiryMinutes, getFeeConfig, getPaymentLimits } from '../settings.js';
 import { depositJournal, withdrawalHoldJournal, withdrawalSettleJournal } from '../ledger/operations.js';
 import { InsufficientFundsError, postJournal, reverseJournal } from '../ledger/post.js';
@@ -37,18 +38,6 @@ export class PaymentError extends Error {
     this.code = code;
     this.bound = details.bound;
   }
-}
-
-/**
- * Exécute `run` dans une transaction (ou dans celle déjà ouverte, pour les tests).
- *
- * @template T
- * @param {Db} db
- * @param {(tx: Tx) => Promise<T>} run
- * @returns {Promise<T>}
- */
-function inTransaction(db, run) {
-  return '$transaction' in db ? db.$transaction(run, { timeout: 20_000, maxWait: 10_000 }) : run(db);
 }
 
 /**

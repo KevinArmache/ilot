@@ -132,3 +132,39 @@ export async function getDepositExpiryMinutes(options) {
 export function addSetting(db, { key, value, note, createdById = null, validFrom = new Date() }) {
   return db.setting.create({ data: { key, value, note, createdById, validFrom }, select: { id: true } });
 }
+
+const vaultRulesSchema = z
+  .object({
+    minDays: z.number().int().min(1).max(36_500),
+    maxDays: z.number().int().min(1).max(36_500),
+    maxActiveLocks: z.number().int().min(1).max(1000),
+  })
+  .refine((rules) => rules.minDays <= rules.maxDays, 'minDays > maxDays');
+
+/** @typedef {z.infer<typeof vaultRulesSchema>} VaultRules */
+
+/**
+ * Règles du coffre-fort : durée minimale et maximale d'un blocage (en jours du calendrier du
+ * joueur), nombre de blocages actifs à la fois.
+ *
+ * @param {{ at?: Date, db?: Db }} [options]
+ * @returns {Promise<VaultRules>}
+ */
+export async function getVaultRules(options) {
+  return vaultRulesSchema.parse(await getSetting('vault.lockRules', options));
+}
+
+/**
+ * Délai avant l'exécution d'un déblocage d'urgence (annulable pendant ce temps).
+ *
+ * @param {{ at?: Date, db?: Db }} [options]
+ * @returns {Promise<number>} heures
+ */
+export async function getEmergencyDelayHours(options) {
+  return z
+    .number()
+    .int()
+    .min(0)
+    .max(24 * 30)
+    .parse(await getSetting('vault.emergencyDelayHours', options));
+}

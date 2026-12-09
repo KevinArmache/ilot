@@ -26,6 +26,8 @@ export const RATE_LIMITS = {
   onboardingUser: { tokens: 5, window: '1 m' },
   // Dépôts et retraits : chaque envoi appelle le fournisseur de paiement.
   paymentUser: { tokens: 10, window: '1 m' },
+  // Coffre-fort : blocages, déblocages d'urgence et annulations.
+  vaultUser: { tokens: 10, window: '1 m' },
 };
 
 /** @typedef {keyof typeof RATE_LIMITS} RateLimitRule */

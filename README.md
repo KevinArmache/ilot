@@ -125,6 +125,24 @@ Règles qui en découlent :
 - **Plafonds** : réglage `payments.limits` par monnaie (valeurs provisoires en attendant les
   niveaux de vérification d'identité).
 
+## Coffre-fort
+
+- **Bloquer** (`/vault`, code PIN) : la somme passe du disponible au bloqué jusqu'à **minuit,
+  heure du pays du joueur**, du jour choisi (`src/lib/vault/dates.js`, fuseau `country.timeZone`).
+  Réglage `vault.lockRules` : au moins 1 jour, au plus 5 ans, 10 blocages actifs (provisoire).
+- **Fin automatique** : Vercel Cron appelle `/api/cron/vault` chaque nuit à 0 h 05 UTC (minuit est
+  passé dans tous les fuseaux d'Afrique de UTC+0 à UTC+3). Les écrans du joueur (île, coffre-fort,
+  retrait) libèrent aussi ses blocages arrivés à leur date dès qu'il les ouvre.
+- **Déblocage d'urgence** : depuis l'aide (`/help/emergency-unlock`), pas depuis le jeu. Frais
+  `fees.emergency.rateBps` (5 %) pris sur la somme débloquée, délai `vault.emergencyDelayHours`
+  (48 h) annulable. Taux et délai sont figés à la demande. Le blocage entier est débloqué.
+- **La fin normale l'emporte** : si la date prévue arrive avant l'exécution de la demande, le
+  blocage se termine sans frais et la demande est classée « remplacée ». Une demande qui finirait
+  après la date prévue est refusée.
+- **Garde-fous dans la base** (migration `*_vault`) : montant, date et écritures figés ; aucune
+  fin avant l'heure (horloge de la base) ; fin d'urgence seulement avec une demande exécutée au
+  bout du délai ; une seule demande en attente par blocage ; rien ne s'efface.
+
 ## Ajouter une migration
 
 1. Modifier `prisma/schema.prisma`.
@@ -142,7 +160,7 @@ Règles qui en découlent :
 | `pnpm test:integration` | tests contre Neon et Upstash (comptes et compteurs de test supprimés à la fin) |
 | `pnpm test:db`          | tests de la base sur PGlite (PostgreSQL embarqué, toutes les migrations)       |
 | `pnpm test:e2e`         | parcours Playwright, ordinateur et mobile                                      |
-| `pnpm test:e2e:journey` | parcours complet (connexion, dépôt, retrait) sur une base PGlite jetable       |
+| `pnpm test:e2e:journey` | parcours complet (dépôt, retrait, coffre-fort) sur une base PGlite jetable     |
 | `pnpm check`            | vérification des types JSDoc (`checkJs`)                                       |
 | `pnpm lint`             | ESLint                                                                         |
 | `pnpm auth:generate`    | régénère les tables Better Auth dans `prisma/schema.prisma`                    |

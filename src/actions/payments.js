@@ -20,6 +20,7 @@ import {
   PaymentError,
   refreshPayment,
 } from '@/lib/payments/service';
+import { settleVault } from '@/lib/vault/service';
 import { getLocale } from '@/i18n/server';
 import { loadTranslations } from '@/i18n/translations';
 
@@ -119,6 +120,7 @@ export async function startWithdrawalAction(_previousState, formData) {
     return { error: pinErrors.missing, values: form.values };
   }
 
+  await settleVault({ userId: form.session.user.id });
   let paymentId;
   try {
     ({ id: paymentId } = await createWithdrawal({

@@ -7,6 +7,8 @@ import { houseLevel } from '@/lib/rules/house';
 import { milestoneCount, nextRecord, remainingToNext } from '@/lib/rules/milestones';
 import { getActiveProvider } from '@/lib/payments/active';
 import { fillTemplate } from '@/lib/email';
+import { getVault, settleVault } from '@/lib/vault/service';
+import { formatCalendarDate, formatInstant } from '@/lib/vault/format';
 import { getLocale } from '@/i18n/server';
 import { loadTranslations } from '@/i18n/translations';
 import { intlLocales } from '@/i18n/config';
@@ -21,7 +23,9 @@ export default async function IslandPage() {
   const { session, profile } = await requireProfile();
   const userId = session.user.id;
   const locale = await getLocale();
-  const [t, balances, levels, island, payments] = await Promise.all([
+  // Blocages arrivés à leur date : rendus au disponible avant l'affichage.
+  await settleVault({ userId });
+  const [t, balances, levels, island, payments, vault] = await Promise.all([
     loadTranslations(locale),
     getBalances(prisma, userId, profile.currencyCode),
     getHouseLevels(),
@@ -32,7 +36,9 @@ export default async function IslandPage() {
       take: 5,
       select: { id: true, kind: true, status: true, ledgerAmount: true, createdAt: true },
     }),
+    getVault(userId, { historyLimit: 0 }),
   ]);
+  const pendingEmergency = vault.active.find((lock) => lock.pending)?.pending ?? null;
   const { currency } = profile;
   const money = (/** @type {bigint} */ amount) => formatMoney(amount, currency, locale);
   const record = nextRecord(island?.record ?? 0n, balances.total);
@@ -55,6 +61,17 @@ export default async function IslandPage() {
         name: houseNames[house.level] ?? house.level,
         extraFloors:
           house.extraFloors > 0n ? fillTemplate(t.island.extraFloors, { count: house.extraFloors.toString() }) : null,
+      }}
+      vault={{
+        locked: vault.locked > 0n ? money(vault.locked) : null,
+        detail: vault.next
+          ? fillTemplate(t.island.vault.next, { date: formatCalendarDate(vault.next.unlockDate, locale) })
+          : t.island.vault.empty,
+        emergency: pendingEmergency
+          ? fillTemplate(t.island.vault.emergency, {
+              date: formatInstant(pendingEmergency.executeAt, locale, profile.country.timeZone),
+            })
+          : null,
       }}
       paymentsOpen={Boolean(provider)}
       testMode={provider?.isTest ? t.payments.testMode : null}
