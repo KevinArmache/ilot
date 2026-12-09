@@ -1,5 +1,5 @@
 # Services locaux pour le développement : Redis (files d'attente BullMQ du worker).
-# La base de données est sur Neon (branche development), pas en local.
+# La base de données est sur Neon, pas en local.
 services:
   redis:
     image: redis:8-alpine

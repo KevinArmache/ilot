@@ -10,10 +10,14 @@ import { lastSmsTo } from './sms.js';
 
 /** @type {string[]} */
 const createdUserIds = [];
+/** @type {string[]} */
+const usedPhones = [];
 
 /** Numéro de test aléatoire (indicatif RDC, plage 99 non attribuée aux joueurs réels). */
 function randomPhone() {
-  return `+24399${String(randomInt(0, 10_000_000)).padStart(7, '0')}`;
+  const phone = `+24399${String(randomInt(0, 10_000_000)).padStart(7, '0')}`;
+  usedPhones.push(phone);
+  return phone;
 }
 
 /**
@@ -36,6 +40,10 @@ beforeAll(() => {
 
 afterAll(async () => {
   if (createdUserIds.length) await prisma.user.deleteMany({ where: { id: { in: createdUserIds } } });
+  // Codes non consommés (par exemple après un mauvais code)
+  await prisma.verification.deleteMany({
+    where: { identifier: { in: usedPhones.map((phone) => `phone-number-otp-${phone}`) } },
+  });
   await prisma.$disconnect();
   vi.restoreAllMocks();
 });

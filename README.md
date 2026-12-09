@@ -11,7 +11,7 @@ Prérequis : Node.js 24, pnpm 11, Docker Desktop (pour Redis).
 pnpm install              # installe et génère le client Prisma
 cp .env.example .env      # puis compléter (voir ci-dessous)
 docker compose up -d      # Redis local pour le worker
-pnpm db:migrate           # applique les migrations sur la branche Neon development
+pnpm db:migrate           # applique les migrations (prisma migrate deploy)
 pnpm dev                  # http://localhost:3000 (panel : /admin)
 pnpm worker               # tâches de fond (BullMQ), dans un second terminal
 ```
@@ -26,21 +26,27 @@ pnpm auth:create-admin --email prenom@exemple.com --password "un-mot-de-passe-lo
 
 | Variable | Rôle |
 |---|---|
-| `DATABASE_URL` | Neon, connexion **poolée** (hôte `-pooler`), branche `development` en local |
+| `DATABASE_URL` | Neon, connexion **poolée** (hôte `-pooler`), utilisée par l'application |
 | `DIRECT_URL` | Neon, connexion directe (même URL sans `-pooler`), pour les migrations |
 | `BETTER_AUTH_SECRET` | secret de session (32 caractères minimum) |
 | `BETTER_AUTH_URL`, `NEXT_PUBLIC_SITE_URL` | URL publique du site |
 | `REDIS_URL` | Redis du worker (`redis://localhost:6379` en local) |
 
-La base de **production** n'est jamais dans `.env`. Son accès est dans `.env.neon-prod` (non versionné),
-utilisé uniquement par `pnpm db:migrate:prod`, à lancer seulement avec l'accord du porteur du projet.
+Pour l'instant, `.env` pointe sur la branche **production** de Neon (une branche de développement viendra plus tard).
+
+## Ajouter une migration
+
+1. Modifier `prisma/schema.prisma`.
+2. `pnpm db:diff` affiche le SQL à appliquer ; l'enregistrer dans
+   `prisma/migrations/<AAAAMMJJHHMMSS>_<nom>/migration.sql` et le relire.
+3. `pnpm db:migrate` l'applique (`prisma migrate deploy` : jamais de réinitialisation de la base).
 
 ## Scripts
 
 | Script | Rôle |
 |---|---|
 | `pnpm test` | tests unitaires (sans réseau) |
-| `pnpm test:integration` | tests contre Neon development et Redis local |
+| `pnpm test:integration` | tests contre Neon et Redis local (comptes de test supprimés à la fin) |
 | `pnpm test:e2e` | parcours Playwright, ordinateur et mobile |
 | `pnpm check` | vérification des types JSDoc (`checkJs`) |
 | `pnpm lint` | ESLint |
