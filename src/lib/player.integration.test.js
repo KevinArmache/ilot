@@ -96,6 +96,10 @@ describe('premier réglage', () => {
       const profile = await tx.playerProfile.findUniqueOrThrow({ where: { userId } });
       expect(profile).toMatchObject({ countryCode: 'CD', currencyCode: 'CDF', kycLevel: 1 });
       expect((await tx.user.findUniqueOrThrow({ where: { id: userId } })).name).toBe('Awa Mbuyi');
+      expect(await tx.island.findUniqueOrThrow({ where: { userId } })).toMatchObject({
+        currencyCode: 'CDF',
+        record: 0n,
+      });
       const pin = await tx.userPin.findUniqueOrThrow({ where: { userId } });
       expect(pin.hash).toMatch(/^scrypt\$/);
       expect(pin.hash).not.toContain(input.pin);

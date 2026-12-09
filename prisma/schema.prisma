@@ -34,6 +34,8 @@ model User {
   settings         Setting[]
   profile          PlayerProfile?
   pin              UserPin?
+  island           Island?
+  payments         Payment[]
 
   @@unique([email])
   @@map("user")
@@ -175,6 +177,8 @@ model LedgerJournal {
   createdBy      User?             @relation(fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict)
   createdAt      DateTime          @default(now())
   entries        LedgerEntry[]
+  paymentHold    Payment?          @relation("PaymentHold")
+  paymentSettle  Payment?          @relation("PaymentSettle")
 
   @@index([createdAt])
   @@map("ledgerJournal")
@@ -231,6 +235,7 @@ model Currency {
   updatedAt      DateTime        @updatedAt
   countries      Country[]
   profiles       PlayerProfile[]
+  islands        Island[]
 
   @@map("currency")
 }
@@ -312,4 +317,107 @@ model AuditLog {
   @@index([targetType, targetId])
   @@index([createdAt])
   @@map("auditLog")
+}
+
+// --- Île et paiements (J3) ----------------------------------------------------------------
+
+/// Île du joueur : sa graine fixe (forme procédurale) et son record d'épargne, qui ne baisse
+/// jamais (garde-fou dans la base). Les paliers se calculent sur le record.
+model Island {
+  userId       String   @id
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  /// Monnaie du record : celle du compte
+  currencyCode String   @db.Char(3)
+  currency     Currency @relation(fields: [currencyCode], references: [code], onDelete: Restrict, onUpdate: Restrict)
+  seed         Int
+  /// max(record, disponible + bloqué), mis à jour à chaque dépôt réussi
+  record       BigInt   @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@map("island")
+}
+
+enum PaymentKind {
+  DEPOSIT
+  WITHDRAWAL
+}
+
+/// created → pending → succeeded | failed | expired ; succeeded → reversed.
+/// Transitions vérifiées par la base (migration *_payments).
+enum PaymentStatus {
+  CREATED
+  PENDING
+  SUCCEEDED
+  FAILED
+  EXPIRED
+  REVERSED
+}
+
+/// Dépôt ou retrait par mobile money. Montants figés à la création (garde-fou dans la base).
+model Payment {
+  id                String         @id
+  userId            String
+  user              User           @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  kind              PaymentKind
+  status            PaymentStatus  @default(CREATED)
+  /// Fournisseur : test (simulation locale) ou saspay
+  provider          String
+  /// Référence chez le fournisseur, connue après la création de l'encaissement ou de l'envoi
+  providerRef       String?
+  currency          String         @db.Char(3)
+  /// Montant saisi par le joueur
+  amount            BigInt
+  /// Frais d'Îlot
+  fee               BigInt
+  /// Dépôt : montant payé chez le fournisseur ; retrait : montant envoyé au joueur
+  providerAmount    BigInt
+  /// Dépôt : montant crédité au joueur ; retrait : montant débité au joueur
+  ledgerAmount      BigInt
+  /// Taux et mode en vigueur à la création
+  feeRateBps        Int
+  feeMode           String
+  /// Numéro mobile money au format E.164
+  mobileMoneyNumber String
+  /// Clé du formulaire : un double envoi ne crée qu'un paiement
+  idempotencyKey    String         @unique
+  /// Retrait : montant mis de côté dès la demande
+  holdJournalId     String?        @unique
+  holdJournal       LedgerJournal? @relation("PaymentHold", fields: [holdJournalId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  /// Écriture finale : crédit du dépôt, règlement du retrait ou annulation de la mise de côté
+  settleJournalId   String?        @unique
+  settleJournal     LedgerJournal? @relation("PaymentSettle", fields: [settleJournalId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  /// À vérifier par un administrateur : rien n'est crédité ni annulé automatiquement
+  needsReview       Boolean        @default(false)
+  failureReason     String?
+  expiresAt         DateTime
+  completedAt       DateTime?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  events            PaymentEvent[]
+
+  @@unique([provider, providerRef])
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([status, expiresAt])
+  @@map("payment")
+}
+
+/// Notifications reçues des fournisseurs (webhooks), gardées telles quelles et jamais modifiées.
+/// Une même notification (fournisseur + identifiant) n'est traitée qu'une fois.
+model PaymentEvent {
+  id         BigInt   @id @default(autoincrement())
+  provider   String
+  eventId    String
+  paymentId  String?
+  payment    Payment? @relation(fields: [paymentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  /// Statut annoncé, normalisé : pending, succeeded, failed
+  status     String
+  /// Résultat du traitement : applied, ignored, review
+  outcome    String
+  payload    Json
+  receivedAt DateTime @default(now())
+
+  @@unique([provider, eventId])
+  @@index([paymentId])
+  @@map("paymentEvent")
 }

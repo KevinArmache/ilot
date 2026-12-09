@@ -8,7 +8,9 @@ import {
   purchaseJournal,
   reversalJournal,
   unlockJournal,
+  withdrawalHoldJournal,
   withdrawalJournal,
+  withdrawalSettleJournal,
 } from './operations.js';
 
 const USER = 'user-1';
@@ -172,5 +174,32 @@ describe('aucune opération ne déséquilibre le ledger', () => {
     const others = [...balances].filter(([key]) => key !== 'partner_float:CDF');
     expect(held).toBe(others.reduce((sum, [, value]) => sum + value, 0n));
     expect(posted).toBeGreaterThan(200);
+  });
+});
+
+describe('retrait en deux temps', () => {
+  it('mise de côté puis règlement valent un retrait direct', () => {
+    for (const mode of /** @type {const} */ (['added', 'deducted'])) {
+      const quote = quoteWithdrawal({ amount: 50_000n, rateBps: RATES.withdrawal, mode });
+      const hold = withdrawalHoldJournal({ ...base, idempotencyKey: `hold-${mode}`, quote });
+      const settle = withdrawalSettleJournal({ ...base, idempotencyKey: `settle-${mode}`, quote });
+      /** @type {Record<string, bigint>} */
+      const combined = {};
+      for (const line of [...hold.lines, ...settle.lines]) {
+        combined[line.key] = (combined[line.key] ?? 0n) + line.amount;
+      }
+      const direct = linesOf(withdrawalJournal({ ...base, idempotencyKey: `direct-${mode}`, quote }));
+      expect(Object.fromEntries(Object.entries(combined).filter(([, amount]) => amount !== 0n))).toEqual(direct);
+      expect(hold.metadata).toMatchObject({ step: 'hold' });
+      expect(settle.metadata).toMatchObject({ step: 'settle' });
+    }
+  });
+
+  it('la mise de côté retire le montant débité du disponible', () => {
+    const quote = quoteWithdrawal({ amount: 50_000n, rateBps: RATES.withdrawal, mode: 'added' });
+    expect(linesOf(withdrawalHoldJournal({ ...base, idempotencyKey: 'hold', quote }))).toEqual({
+      'user_available:CDF:user-1': -51_000n,
+      'in_transit:CDF': 51_000n,
+    });
   });
 });

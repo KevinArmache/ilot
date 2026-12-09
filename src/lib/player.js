@@ -1,4 +1,5 @@
 import 'server-only';
+import { randomInt } from 'node:crypto';
 import { cache } from 'react';
 import { Prisma } from '@prisma/client';
 import { prisma } from './prisma.js';
@@ -74,6 +75,11 @@ export async function saveOnboarding(tx, userId, input, pinHash, { headers } = {
   });
   // Nom laissé vide à l'inscription : le nom complet sert aux recherches du panel.
   await tx.user.update({ where: { id: userId }, data: { name: input.legalName }, select: { id: true } });
+  // L'île naît avec sa graine (forme fixe) et un record à zéro.
+  await tx.island.create({
+    data: { userId, currencyCode: input.currencyCode, seed: randomInt(0, 2 ** 31 - 1) },
+    select: { userId: true },
+  });
   await tx.userPin.upsert({
     where: { userId },
     create: { userId, hash: pinHash },

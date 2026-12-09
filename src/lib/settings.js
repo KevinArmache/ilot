@@ -80,6 +80,49 @@ export async function getHouseLevels(options) {
   return houseLevelsSchema.parse(await getSetting('game.houseLevels', options));
 }
 
+const amountSchema = z
+  .string()
+  .regex(/^\d{1,18}$/)
+  .transform((value) => BigInt(value));
+const limitsSchema = z.record(
+  z.string().regex(/^[A-Z]{3}$/),
+  z.object({
+    minDeposit: amountSchema,
+    maxDeposit: amountSchema,
+    minWithdrawal: amountSchema,
+    maxWithdrawal: amountSchema,
+  }),
+);
+
+/**
+ * Plafonds par opération dans une monnaie (niveau KYC 1). Sans plafond pour la monnaie :
+ * erreur, on ne laisse jamais passer un paiement sans limite.
+ *
+ * @param {string} currency
+ * @param {{ at?: Date, db?: Db }} [options]
+ * @returns {Promise<import('./payments/quote.js').PaymentLimits>}
+ */
+export async function getPaymentLimits(currency, options) {
+  const limits = limitsSchema.parse(await getSetting('payments.limits', options))[currency];
+  if (!limits) throw new Error(`payment limits not defined for ${currency}`);
+  return limits;
+}
+
+/**
+ * Délai laissé au joueur pour valider un dépôt sur son téléphone.
+ *
+ * @param {{ at?: Date, db?: Db }} [options]
+ * @returns {Promise<number>} minutes
+ */
+export async function getDepositExpiryMinutes(options) {
+  return z
+    .number()
+    .int()
+    .min(1)
+    .max(24 * 60)
+    .parse(await getSetting('payments.depositExpiryMinutes', options));
+}
+
 /**
  * Ajoute une valeur à l'historique d'un réglage (le panel s'en servira en J9).
  *

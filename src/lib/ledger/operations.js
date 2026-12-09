@@ -6,8 +6,16 @@ import { buildJournal, JOURNAL_KINDS } from './journal.js';
 // src/lib/rules/fees.js. Chaque journal garde dans ses métadonnées le taux et le mode
 // appliqués. Une ligne à zéro (frais nuls) est simplement omise.
 
-const { USER_AVAILABLE, USER_LOCKED, FEES_DEPOSIT, FEES_WITHDRAWAL, FEES_EMERGENCY, SHOP_REVENUE, PARTNER_FLOAT } =
-  ACCOUNT_KINDS;
+const {
+  USER_AVAILABLE,
+  USER_LOCKED,
+  FEES_DEPOSIT,
+  FEES_WITHDRAWAL,
+  FEES_EMERGENCY,
+  SHOP_REVENUE,
+  PARTNER_FLOAT,
+  IN_TRANSIT,
+} = ACCOUNT_KINDS;
 
 /** @typedef {import('./journal.js').JournalLineInput} JournalLineInput */
 /** @typedef {{ userId: string, currency: string, idempotencyKey: string, metadata?: Record<string, unknown> }} OperationBase */
@@ -48,6 +56,52 @@ export function withdrawalJournal({ userId, currency, idempotencyKey, metadata =
     metadata: { ...metadata, amount: quote.amount, fee: quote.fee, rateBps: quote.rateBps, mode: quote.mode },
     lines: withoutZeroLines([
       { account: userAccount(USER_AVAILABLE, currency, userId), amount: -quote.debited },
+      { account: platformAccount(FEES_WITHDRAWAL, currency), amount: quote.fee },
+      { account: platformAccount(PARTNER_FLOAT, currency), amount: quote.sent },
+    ]),
+  });
+}
+
+/**
+ * Retrait, 1re étape : dès la demande, le montant débité quitte le disponible et attend en
+ * `IN_TRANSIT`. Le joueur ne peut ni le dépenser ni le retirer deux fois.
+ * Si l'envoi échoue, ce journal est annulé par une écriture inverse.
+ *
+ * @param {OperationBase & { quote: import('../rules/fees.js').WithdrawalQuote }} input
+ */
+export function withdrawalHoldJournal({ userId, currency, idempotencyKey, metadata = {}, quote }) {
+  return buildJournal({
+    kind: JOURNAL_KINDS.WITHDRAWAL,
+    idempotencyKey,
+    metadata: { ...metadata, step: 'hold', amount: quote.amount, debited: quote.debited },
+    lines: [
+      { account: userAccount(USER_AVAILABLE, currency, userId), amount: -quote.debited },
+      { account: platformAccount(IN_TRANSIT, currency), amount: quote.debited },
+    ],
+  });
+}
+
+/**
+ * Retrait, 2e étape : le fournisseur confirme l'envoi. L'argent envoyé sort de chez le
+ * partenaire, Îlot garde les frais. Les deux étapes ensemble valent `withdrawalJournal`.
+ *
+ * @param {OperationBase & { quote: import('../rules/fees.js').WithdrawalQuote }} input
+ */
+export function withdrawalSettleJournal({ userId, currency, idempotencyKey, metadata = {}, quote }) {
+  return buildJournal({
+    kind: JOURNAL_KINDS.WITHDRAWAL,
+    idempotencyKey,
+    metadata: {
+      ...metadata,
+      step: 'settle',
+      userId,
+      amount: quote.amount,
+      fee: quote.fee,
+      rateBps: quote.rateBps,
+      mode: quote.mode,
+    },
+    lines: withoutZeroLines([
+      { account: platformAccount(IN_TRANSIT, currency), amount: -quote.debited },
       { account: platformAccount(FEES_WITHDRAWAL, currency), amount: quote.fee },
       { account: platformAccount(PARTNER_FLOAT, currency), amount: quote.sent },
     ]),
