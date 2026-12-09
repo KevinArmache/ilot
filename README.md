@@ -1,36 +1,69 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# Îlot
 
-## Getting Started
+Tirelire en ligne en argent réel qui est aussi un jeu : plus on épargne, plus son île grandit.
+Application Next.js (PWA), Prisma + Neon, Better Auth.
 
-First, run the development server:
+## Démarrer
+
+Prérequis : Node.js 24, pnpm 11, Docker Desktop (pour Redis).
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+pnpm install              # installe et génère le client Prisma
+cp .env.example .env      # puis compléter (voir ci-dessous)
+docker compose up -d      # Redis local pour le worker
+pnpm db:migrate           # applique les migrations sur la branche Neon development
+pnpm dev                  # http://localhost:3000 (panel : /admin)
+pnpm worker               # tâches de fond (BullMQ), dans un second terminal
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Créer le premier administrateur (l'inscription est fermée) :
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+```bash
+pnpm auth:create-admin --email prenom@exemple.com --password "un-mot-de-passe-long"
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Variables d'environnement
 
-## Learn More
+| Variable | Rôle |
+|---|---|
+| `DATABASE_URL` | Neon, connexion **poolée** (hôte `-pooler`), branche `development` en local |
+| `DIRECT_URL` | Neon, connexion directe (même URL sans `-pooler`), pour les migrations |
+| `BETTER_AUTH_SECRET` | secret de session (32 caractères minimum) |
+| `BETTER_AUTH_URL`, `NEXT_PUBLIC_SITE_URL` | URL publique du site |
+| `REDIS_URL` | Redis du worker (`redis://localhost:6379` en local) |
 
-To learn more about Next.js, take a look at the following resources:
+La base de **production** n'est jamais dans `.env`. Son accès est dans `.env.neon-prod` (non versionné),
+utilisé uniquement par `pnpm db:migrate:prod`, à lancer seulement avec l'accord du porteur du projet.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Scripts
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| Script | Rôle |
+|---|---|
+| `pnpm test` | tests unitaires (sans réseau) |
+| `pnpm test:integration` | tests contre Neon development et Redis local |
+| `pnpm test:e2e` | parcours Playwright, ordinateur et mobile |
+| `pnpm check` | vérification des types JSDoc (`checkJs`) |
+| `pnpm lint` | ESLint |
+| `pnpm auth:generate` | régénère les tables Better Auth dans `prisma/schema.prisma` |
+| `pnpm icons:generate` | régénère favicon et icônes à partir de `src/lib/brand.js` |
 
-## Deploy on Vercel
+## Organisation
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```
+prisma/            schéma et migrations
+scripts/           scripts ponctuels (icônes)
+e2e/               tests Playwright
+src/app/           pages, routes API, metadata (SEO, Open Graph, manifest)
+src/app/admin/     panel d'administration (rôle admin vérifié côté serveur)
+src/actions/       server actions
+src/components/    composants (ui, site, admin)
+src/views/         vues de pages
+src/i18n/          langues (fr, en) et fichiers de traduction
+src/lib/           Prisma, Better Auth, accès (dal.js), règles métier
+src/worker/        processus BullMQ (`pnpm worker`)
+src/proxy.js       premier filtre des routes /admin
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Règles : JavaScript + JSX uniquement (JSDoc + `checkJs`), montants en `BigInt` dans la plus petite
+unité de chaque monnaie, toute valeur réglable en base de données, tous les textes visibles dans
+`src/i18n/translations`.
