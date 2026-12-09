@@ -1,5 +1,6 @@
 import { IslandMark } from '@/components/site/island-mark';
 import { LanguageSwitcher } from '@/components/site/language-switcher';
+import { Button } from '@/components/ui/button';
 import { SITE_NAME } from '@/lib/site';
 
 /**
@@ -20,7 +21,12 @@ export function HomeView({ locale, t }) {
           <IslandMark className="size-9" />
           {SITE_NAME}
         </p>
-        <LanguageSwitcher locale={locale} label={t.locale.label} />
+        <div className="flex items-center gap-2 sm:gap-4">
+          <LanguageSwitcher locale={locale} label={t.locale.label} />
+          <Button href="/sign-in" variant="secondary" size="sm">
+            {home.signIn}
+          </Button>
+        </div>
       </header>
 
       <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-5 pb-16 sm:px-8">
@@ -33,6 +39,11 @@ export function HomeView({ locale, t }) {
               {home.title}
             </h1>
             <p className="mt-6 max-w-xl text-lg leading-relaxed text-mist">{home.lead}</p>
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+              <Button href="/sign-up" size="lg">
+                {home.signUp}
+              </Button>
+            </div>
           </div>
           <div className="mx-auto w-full max-w-xs sm:max-w-sm md:max-w-none" aria-hidden="true">
             <IslandMark className="h-auto w-full drop-shadow-[0_30px_40px_rgb(7_59_76/0.25)]" />

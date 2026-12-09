@@ -1,4 +1,4 @@
-import { getSiteUrl } from '@/lib/site';
+import { getSiteUrl, PRIVATE_PATHS } from '@/lib/site';
 
 export default function robots() {
   const base = getSiteUrl();
@@ -7,7 +7,7 @@ export default function robots() {
       {
         userAgent: '*',
         allow: '/',
-        disallow: ['/admin', '/api/'],
+        disallow: PRIVATE_PATHS,
       },
     ],
     sitemap: `${base}/sitemap.xml`,

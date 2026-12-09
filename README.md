@@ -27,8 +27,18 @@ Tout le monde se connecte par **e-mail et mot de passe** (une seule instance Bet
 - Joueurs : inscription libre, adresse à confirmer par lien avant la première connexion,
   nouveau mot de passe par lien (les sessions ouvertes sont alors fermées).
 - Administrateurs : rôle `admin`, posé par un administrateur, jamais par l'inscription.
-- En développement, les e-mails ne partent pas : ils s'affichent dans la console de `pnpm dev`.
-  En production, l'envoi échoue tant qu'aucun fournisseur d'e-mails n'est branché.
+- Parcours joueur : `/sign-up` → lien reçu par e-mail → `/onboarding` (pays, monnaie, langue,
+  nom complet, numéro mobile money, code PIN) → `/island`. Un joueur sans profil est renvoyé vers
+  `/onboarding`. Niveau KYC 1 = adresse confirmée + nom + numéro mobile money.
+- Pays : tous fermés au départ. Un administrateur les ouvre dans `/admin/countries` (journal d'audit).
+  La monnaie choisie est celle du pays ou le dollar ; la base refuse toute autre combinaison et
+  tout numéro qui ne commence pas par l'indicatif du pays.
+- Code PIN : 4 chiffres, haché (HMAC avec `PIN_PEPPER`, puis scrypt), bloqué 15 minutes après
+  5 mauvais codes. La vérification se fait dans sa propre transaction (`checkUserPin`).
+- E-mails : envoyés par **Resend** quand `RESEND_API_KEY` et `EMAIL_FROM` sont renseignés (offre
+  gratuite : 3 000 e-mails par mois, domaine d'envoi à vérifier). Sinon, en développement, ils
+  s'affichent dans la console de `pnpm dev` ; en production, l'envoi échoue. Ils partent dans la
+  langue de l'interface.
 
 ## Variables d'environnement
 
@@ -39,6 +49,8 @@ Tout le monde se connecte par **e-mail et mot de passe** (une seule instance Bet
 | `BETTER_AUTH_SECRET`                                 | secret de session (32 caractères minimum)                               |
 | `BETTER_AUTH_URL`, `NEXT_PUBLIC_SITE_URL`            | URL publique du site                                                    |
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Upstash Redis (onglet REST API de la base)                              |
+| `PIN_PEPPER`                                         | secret mêlé aux codes PIN avant hachage (32 caractères minimum)         |
+| `RESEND_API_KEY`, `EMAIL_FROM`                       | envoi des e-mails par Resend (facultatif en développement)              |
 
 Pour l'instant, `.env` pointe sur la branche **production** de Neon (une branche de développement viendra plus tard).
 

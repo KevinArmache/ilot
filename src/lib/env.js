@@ -4,6 +4,14 @@ import { z } from 'zod';
 // (src/instrumentation.js). Module pur : pas de 'server-only' ni d'alias '@/',
 // pour rester utilisable par les tests et les scripts.
 
+/**
+ * Variable facultative : une valeur vide (copiée de .env.example) compte comme absente.
+ *
+ * @template {z.ZodType} T
+ * @param {T} schema
+ */
+const optional = (schema) => z.preprocess((value) => (value === '' ? undefined : value), schema.optional());
+
 export const serverEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   DATABASE_URL: z.string().startsWith('postgres', 'DATABASE_URL doit être une URL PostgreSQL (Neon, hôte -pooler)'),
@@ -20,6 +28,12 @@ export const serverEnvSchema = z.object({
     error: 'UPSTASH_REDIS_REST_URL doit être l’URL https:// de la base Upstash',
   }),
   UPSTASH_REDIS_REST_TOKEN: z.string().min(1, 'UPSTASH_REDIS_REST_TOKEN est manquant'),
+  // Secret mêlé au hachage des codes PIN : sans lui, une copie de la base ne suffit pas
+  // pour retrouver un code à 4 chiffres.
+  PIN_PEPPER: z.string().min(32, 'PIN_PEPPER doit contenir au moins 32 caractères'),
+  // Envoi des e-mails par Resend (facultatif en développement : console).
+  RESEND_API_KEY: optional(z.string().startsWith('re_', 'RESEND_API_KEY commence par re_')),
+  EMAIL_FROM: optional(z.string().min(3)),
 });
 
 /** @typedef {z.infer<typeof serverEnvSchema>} ServerEnv */

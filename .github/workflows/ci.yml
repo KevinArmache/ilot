@@ -27,6 +27,7 @@ jobs:
       NEXT_PUBLIC_SITE_URL: http://localhost:3000
       UPSTASH_REDIS_REST_URL: https://ci-placeholder.upstash.io
       UPSTASH_REDIS_REST_TOKEN: ci-placeholder-token
+      PIN_PEPPER: ci-placeholder-pin-pepper-never-used-outside-ci
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
       - uses: actions/checkout@v7

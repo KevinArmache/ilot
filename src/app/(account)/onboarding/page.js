@@ -1,0 +1,88 @@
+import { redirect } from 'next/navigation';
+import { requirePlayer } from '@/lib/dal';
+import { countryName, currencyName, getOpenCountries } from '@/lib/countries';
+import { getPlayerProfile } from '@/lib/player';
+import { localeNames, locales } from '@/i18n/config';
+import { getLocale } from '@/i18n/server';
+import { loadTranslations } from '@/i18n/translations';
+import { OnboardingForm } from '@/components/account/onboarding-form';
+import { signOutAction } from '@/actions/account';
+import { AccountView } from '@/views/account-view';
+
+export async function generateMetadata() {
+  const t = await loadTranslations(await getLocale());
+  return { title: t.onboarding.metaTitle, robots: { index: false, follow: false } };
+}
+
+/**
+ * @param {string} code
+ * @param {string} symbol
+ * @param {import('@/i18n/config').Locale} locale
+ */
+function currencyLabel(code, symbol, locale) {
+  return `${currencyName(code, locale)} (${symbol})`;
+}
+
+export default async function OnboardingPage() {
+  const session = await requirePlayer();
+  const [profile, countries, locale] = await Promise.all([
+    getPlayerProfile(session.user.id),
+    getOpenCountries(),
+    getLocale(),
+  ]);
+  if (profile) redirect('/island');
+  const t = await loadTranslations(locale);
+  const { onboarding } = t;
+
+  const signOut = (
+    <form action={signOutAction}>
+      <button
+        type="submit"
+        className="font-semibold text-lagoon underline-offset-4 hover:text-lagoon-deep hover:underline"
+      >
+        {t.island.signOut}
+      </button>
+    </form>
+  );
+
+  if (countries.length === 0) {
+    return (
+      <AccountView title={onboarding.closedTitle} lead={onboarding.closedBody} footer={signOut}>
+        <p className="text-sm text-mist">{session.user.email}</p>
+      </AccountView>
+    );
+  }
+
+  return (
+    <AccountView title={onboarding.title} lead={onboarding.lead} wide footer={signOut}>
+      <OnboardingForm
+        locale={locale}
+        countries={countries.map((country) => ({
+          code: country.code,
+          name: countryName(country.code, locale),
+          currencyCode: country.currencyCode,
+          currencyLabel: currencyLabel(country.currency.code, country.currency.symbol, locale),
+          dialCode: country.dialCode,
+        }))}
+        usd={{ code: 'USD', label: currencyLabel('USD', '$', locale) }}
+        languages={locales.map((code) => ({ code, label: localeNames[code] }))}
+        copy={{
+          country: onboarding.country,
+          countryPlaceholder: onboarding.countryPlaceholder,
+          currency: onboarding.currency,
+          currencyHint: onboarding.currencyHint,
+          language: onboarding.language,
+          legalName: onboarding.legalName,
+          legalNameHint: onboarding.legalNameHint,
+          mobileMoney: onboarding.mobileMoney,
+          mobileMoneyHint: onboarding.mobileMoneyHint,
+          pin: onboarding.pin,
+          pinHint: onboarding.pinHint,
+          pinConfirmation: onboarding.pinConfirmation,
+          submit: onboarding.submit,
+          pending: onboarding.pending,
+        }}
+      />
+    </AccountView>
+  );
+}

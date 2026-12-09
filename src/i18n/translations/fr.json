@@ -47,7 +47,9 @@
       "Aucun frais caché.",
       "L'îlot ne s'achète pas : il grandit seulement avec ton épargne.",
       "L'argent reste à toi : aucun administrateur ne le modifie seul."
-    ]
+    ],
+    "signUp": "Créer mon compte",
+    "signIn": "Se connecter"
   },
   "notFound": {
     "title": "Cette page n'existe pas",
@@ -96,7 +98,156 @@
         "title": "Tableau de bord",
         "lead": "Le socle technique est en place. Les rubriques du panel arriveront au fil des jalons.",
         "signedInAs": "Connecté en tant que"
+      },
+      "nav": {
+        "label": "Rubriques du panel",
+        "dashboard": "Tableau de bord",
+        "countries": "Pays"
+      },
+      "countries": {
+        "metaTitle": "Pays",
+        "title": "Pays et monnaies",
+        "lead": "Un pays fermé n'accepte aucun nouveau joueur. N'ouvrez un pays qu'une fois le partenaire agréé et l'avis juridique local en place. Chaque changement est inscrit au journal d'audit.",
+        "currency": "Monnaie",
+        "milestones": "Paliers",
+        "open": "Ouvert",
+        "closed": "Fermé",
+        "openAction": "Ouvrir",
+        "closeAction": "Fermer"
       }
     }
+  },
+  "account": {
+    "shell": {
+      "home": "Îlot, retour à l'accueil"
+    },
+    "fields": {
+      "email": "E-mail",
+      "password": "Mot de passe",
+      "newPassword": "Nouveau mot de passe",
+      "passwordConfirmation": "Confirme le mot de passe",
+      "passwordHint": "Au moins 10 caractères. Une phrase facile à retenir fait un bon mot de passe."
+    },
+    "signUp": {
+      "metaTitle": "Créer un compte",
+      "metaDescription": "Crée ton compte Îlot avec ton e-mail et un mot de passe. Tu choisiras ensuite ton pays, ta monnaie et ton numéro mobile money.",
+      "title": "Crée ton compte",
+      "lead": "Ton e-mail et un mot de passe suffisent. Le reste se règle juste après.",
+      "submit": "Créer mon compte",
+      "pending": "Création…",
+      "done": "C'est presque fini. Ouvre l'e-mail envoyé à {email} et touche le lien pour activer ton compte. Pense à regarder dans les courriers indésirables.",
+      "haveAccount": "Déjà un compte ?",
+      "signInLink": "Se connecter"
+    },
+    "signIn": {
+      "metaTitle": "Connexion",
+      "metaDescription": "Connecte-toi à Îlot pour retrouver ton île et ton épargne.",
+      "title": "Bon retour",
+      "lead": "Connecte-toi pour retrouver ton île.",
+      "submit": "Se connecter",
+      "pending": "Connexion…",
+      "forgot": "Mot de passe oublié ?",
+      "noAccount": "Pas encore de compte ?",
+      "signUpLink": "Créer un compte",
+      "resetDone": "Ton mot de passe a bien été changé. Tu peux te connecter."
+    },
+    "forgotPassword": {
+      "metaTitle": "Mot de passe oublié",
+      "title": "Mot de passe oublié",
+      "lead": "Indique l'e-mail de ton compte. Tu recevras un lien pour choisir un nouveau mot de passe.",
+      "submit": "Recevoir le lien",
+      "pending": "Envoi…",
+      "done": "Si un compte existe pour cette adresse, un e-mail vient de partir. Le lien est valable 30 minutes.",
+      "back": "Retour à la connexion"
+    },
+    "resetPassword": {
+      "metaTitle": "Nouveau mot de passe",
+      "title": "Nouveau mot de passe",
+      "lead": "Choisis ton nouveau mot de passe. Les connexions ouvertes sur tes autres appareils seront fermées.",
+      "submit": "Enregistrer",
+      "pending": "Enregistrement…",
+      "invalidLink": "Ce lien n'est plus valable. Demande un nouvel e-mail.",
+      "newLink": "Recevoir un nouveau lien",
+      "back": "Retour à la connexion"
+    },
+    "errors": {
+      "invalidEmail": "Cette adresse e-mail ne semble pas valide.",
+      "passwordLength": "Le mot de passe doit contenir entre 10 et 128 caractères.",
+      "passwordMismatch": "Les deux mots de passe ne sont pas identiques.",
+      "invalidCredentials": "E-mail ou mot de passe incorrect.",
+      "notVerified": "Ton adresse n'est pas encore confirmée. Nous venons de te renvoyer le lien par e-mail.",
+      "banned": "Ce compte est suspendu. Contacte l'assistance.",
+      "twoFactor": "Ce compte utilise la double authentification : connecte-toi depuis le panel.",
+      "tooManyAttempts": "Trop d’essais. Réessaie dans quelques minutes.",
+      "unavailable": "Le service ne répond pas pour le moment. Réessaie un peu plus tard."
+    }
+  },
+  "onboarding": {
+    "metaTitle": "Premiers réglages",
+    "title": "Encore quelques réglages",
+    "lead": "Ces informations servent à tes dépôts et à tes retraits par mobile money. Tu ne les donnes qu'une fois.",
+    "country": "Pays",
+    "countryPlaceholder": "Choisis ton pays",
+    "currency": "Monnaie de ton épargne",
+    "currencyHint": "Ton île et tes paliers seront comptés dans cette monnaie.",
+    "language": "Langue",
+    "legalName": "Nom complet",
+    "legalNameHint": "Tel qu’il apparaît sur ton compte mobile money.",
+    "mobileMoney": "Numéro mobile money",
+    "mobileMoneyHint": "Le numéro qui enverra tes dépôts et recevra tes retraits.",
+    "pin": "Code PIN (4 chiffres)",
+    "pinHint": "Il confirmera chaque retrait. Évite 1234, 0000 ou ton année de naissance.",
+    "pinConfirmation": "Confirme le code PIN",
+    "submit": "Valider",
+    "pending": "Enregistrement…",
+    "closedTitle": "Îlot n'est pas encore ouvert",
+    "closedBody": "Les inscriptions ouvrent pays par pays. Ton compte est bien créé : nous te préviendrons par e-mail.",
+    "errors": {
+      "generic": "Vérifie les champs signalés.",
+      "tooManyAttempts": "Trop d’essais. Réessaie dans une minute.",
+      "countryCode": {
+        "required": "Choisis ton pays.",
+        "closed": "Îlot n'est pas encore ouvert dans ce pays."
+      },
+      "currencyCode": {
+        "currency": "Choisis la monnaie de ton pays ou le dollar."
+      },
+      "locale": {
+        "required": "Choisis une langue."
+      },
+      "legalName": {
+        "required": "Indique ton nom complet (2 à 120 caractères)."
+      },
+      "localNumber": {
+        "invalid": "Ce numéro ne correspond pas au pays choisi."
+      },
+      "pin": {
+        "format": "Le code PIN compte exactement 4 chiffres.",
+        "trivial": "Ce code est trop facile à deviner. Choisis-en un autre.",
+        "mismatch": "Les deux codes ne sont pas identiques."
+      }
+    }
+  },
+  "island": {
+    "metaTitle": "Mon île",
+    "greeting": "Bonjour {name}",
+    "balanceTitle": "Ton épargne",
+    "available": "Disponible",
+    "locked": "Bloqué",
+    "nextMilestone": "Plus que {amount} avant ton prochain palier.",
+    "house": "Ta maison",
+    "houseLevels": {
+      "cabin": "Cabane",
+      "house": "Maison",
+      "villa": "Villa",
+      "building": "Immeuble",
+      "tower": "Tour",
+      "skyscraper": "Gratte-ciel"
+    },
+    "extraFloors": "+{count} étages",
+    "deposit": "Déposer",
+    "depositSoon": "Les dépôts par mobile money ouvrent bientôt.",
+    "sceneSoon": "Ton île en 3D arrive bientôt.",
+    "signOut": "Se déconnecter"
   }
 }

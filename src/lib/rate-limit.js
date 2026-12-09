@@ -16,6 +16,14 @@ export const RATE_LIMITS = {
   adminSignInIp: { tokens: 5, window: '1 m' },
   // 10 essais par quart d'heure sur un même e-mail, quelle que soit l'adresse IP.
   adminSignInEmail: { tokens: 10, window: '15 m' },
+  // Joueurs : mêmes limites pour la connexion, plus serrées pour ce qui envoie un e-mail.
+  signInIp: { tokens: 10, window: '1 m' },
+  signInEmail: { tokens: 10, window: '15 m' },
+  signUpIp: { tokens: 5, window: '10 m' },
+  passwordResetIp: { tokens: 5, window: '10 m' },
+  passwordResetEmail: { tokens: 3, window: '1 h' },
+  // Premier réglage (hachage du code PIN, coûteux) : quelques envois par minute.
+  onboardingUser: { tokens: 5, window: '1 m' },
 };
 
 /** @typedef {keyof typeof RATE_LIMITS} RateLimitRule */

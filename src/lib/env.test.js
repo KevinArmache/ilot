@@ -10,6 +10,7 @@ const valid = {
   NEXT_PUBLIC_SITE_URL: 'http://localhost:3000',
   UPSTASH_REDIS_REST_URL: 'https://example-12345.upstash.io',
   UPSTASH_REDIS_REST_TOKEN: 'token',
+  PIN_PEPPER: 'p'.repeat(44),
 };
 
 describe('parseServerEnv', () => {
@@ -30,6 +31,15 @@ describe('parseServerEnv', () => {
 
   it('refuse une base qui n’est pas PostgreSQL', () => {
     expect(() => parseServerEnv({ ...valid, DATABASE_URL: 'mysql://localhost/db' })).toThrow(/DATABASE_URL/);
+  });
+
+  it('ignore une clé Resend vide, refuse une clé mal formée', () => {
+    expect(parseServerEnv({ ...valid, RESEND_API_KEY: '', EMAIL_FROM: '' }).RESEND_API_KEY).toBeUndefined();
+    expect(() => parseServerEnv({ ...valid, RESEND_API_KEY: 'abc' })).toThrow(/RESEND_API_KEY/);
+  });
+
+  it('exige un secret de code PIN assez long', () => {
+    expect(() => parseServerEnv({ ...valid, PIN_PEPPER: 'court' })).toThrow(/PIN_PEPPER/);
   });
 
   it('refuse une URL Upstash qui n’est pas en https (le jeton passerait en clair)', () => {

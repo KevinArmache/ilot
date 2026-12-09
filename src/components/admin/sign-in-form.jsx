@@ -3,9 +3,7 @@
 import { useActionState } from 'react';
 import { signInAction } from '@/actions/admin';
 import { buttonClasses } from '@/components/ui/button';
-
-const field =
-  'mt-2 block h-12 w-full rounded-[var(--radius-field)] border border-line bg-white px-4 text-ink placeholder:text-mist/60 focus:border-lagoon focus:ring-2 focus:ring-lagoon/20 focus:outline-none';
+import { alertClasses, fieldClasses as field, labelClasses } from '@/components/ui/field';
 
 /**
  * @param {{ copy: { email: string, password: string, submit: string, pending: string } }} props
@@ -15,18 +13,15 @@ export function SignInForm({ copy }) {
   return (
     <form action={formAction} className="space-y-6">
       {state?.error ? (
-        <p
-          role="alert"
-          className="rounded-[var(--radius-field)] border border-alert/40 bg-alert/5 p-3 text-sm text-ink"
-        >
+        <p role="alert" className={alertClasses}>
           {state.error}
         </p>
       ) : null}
-      <label className="block text-sm font-medium text-ink">
+      <label className={labelClasses}>
         {copy.email}
         <input name="email" type="email" autoComplete="username" required className={field} />
       </label>
-      <label className="block text-sm font-medium text-ink">
+      <label className={labelClasses}>
         {copy.password}
         <input name="password" type="password" autoComplete="current-password" required className={field} />
       </label>

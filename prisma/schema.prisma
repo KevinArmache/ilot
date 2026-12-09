@@ -14,29 +14,28 @@ datasource db {
 }
 
 model User {
-  id                  String          @id
-  name                String
-  email               String
-  emailVerified       Boolean         @default(false)
-  image               String?
-  createdAt           DateTime        @default(now())
-  updatedAt           DateTime        @updatedAt
-  phoneNumber         String?
-  phoneNumberVerified Boolean?
-  twoFactorEnabled    Boolean?        @default(false)
-  role                String?
-  banned              Boolean?        @default(false)
-  banReason           String?
-  banExpires          DateTime?
-  sessions            Session[]
-  accounts            Account[]
-  twofactors          TwoFactor[]
-  ledgerAccounts      LedgerAccount[]
-  ledgerJournals      LedgerJournal[]
-  settings            Setting[]
+  id               String          @id
+  name             String
+  email            String
+  emailVerified    Boolean         @default(false)
+  image            String?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  twoFactorEnabled Boolean?        @default(false)
+  role             String?
+  banned           Boolean?        @default(false)
+  banReason        String?
+  banExpires       DateTime?
+  sessions         Session[]
+  accounts         Account[]
+  twofactors       TwoFactor[]
+  ledgerAccounts   LedgerAccount[]
+  ledgerJournals   LedgerJournal[]
+  settings         Setting[]
+  profile          PlayerProfile?
+  pin              UserPin?
 
   @@unique([email])
-  @@unique([phoneNumber])
   @@map("user")
 }
 
@@ -212,4 +211,105 @@ model Setting {
 
   @@index([key, validFrom(sort: Desc)])
   @@map("setting")
+}
+
+// --- Pays, monnaies et joueurs (J2) -------------------------------------------------------
+
+/// Monnaies proposées. Les montants sont en plus petite unité utilisée (`decimals`).
+model Currency {
+  /// Code ISO 4217
+  code           String          @id @db.Char(3)
+  /// Symbole affiché : FC, FCFA, $
+  symbol         String
+  /// Décimales utilisées en pratique : 0 pour CDF et XOF, 2 pour USD
+  decimals       Int
+  /// Seuil d'un petit palier (un élément gratuit)
+  smallMilestone BigInt
+  /// Seuil d'un grand palier (terrain et maison)
+  bigMilestone   BigInt
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  countries      Country[]
+  profiles       PlayerProfile[]
+
+  @@map("currency")
+}
+
+/// Pays : tout ce qui dépend du pays se règle ici, sans changer le code (D15).
+model Country {
+  /// Code ISO 3166-1 alpha-2
+  code          String          @id @db.Char(2)
+  currencyCode  String          @db.Char(3)
+  currency      Currency        @relation(fields: [currencyCode], references: [code], onDelete: Restrict, onUpdate: Restrict)
+  /// Langue proposée par défaut (fr ou en)
+  defaultLocale String
+  /// Fuseau horaire IANA (semaines et mois des classements, vie de l'îlot)
+  timeZone      String
+  /// Indicatif téléphonique, par exemple +243
+  dialCode      String
+  /// Inscriptions ouvertes : un pays ne s'ouvre qu'avec un partenaire agréé (D8)
+  isOpen        Boolean         @default(false)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  profiles      PlayerProfile[]
+
+  @@map("country")
+}
+
+/// Profil de jeu d'un joueur, rempli au premier réglage après l'inscription.
+model PlayerProfile {
+  userId            String   @id
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  countryCode       String   @db.Char(2)
+  country           Country  @relation(fields: [countryCode], references: [code], onDelete: Restrict, onUpdate: Restrict)
+  /// Monnaie du compte : celle du pays ou USD (D12)
+  currencyCode      String   @db.Char(3)
+  currency          Currency @relation(fields: [currencyCode], references: [code], onDelete: Restrict, onUpdate: Restrict)
+  locale            String
+  /// Nom et prénom tels que sur la pièce d'identité
+  legalName         String
+  /// Numéro mobile money au format E.164 (dépôts et retraits)
+  mobileMoneyNumber String
+  /// 1 : e-mail confirmé, nom et numéro ; 2 : pièce d'identité et selfie
+  kycLevel          Int      @default(1)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([countryCode])
+  @@map("playerProfile")
+}
+
+/// Code PIN qui confirme chaque retrait et chaque déblocage (haché, jamais en clair).
+model UserPin {
+  userId         String    @id
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  hash           String
+  failedAttempts Int       @default(0)
+  lockedUntil    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@map("userPin")
+}
+
+/// Journal d'audit des actions sensibles (joueurs et administrateurs). Ni modifiable ni
+/// effaçable ; sans clé étrangère, pour survivre à la suppression d'un compte.
+model AuditLog {
+  id         BigInt   @id @default(autoincrement())
+  /// Auteur de l'action (null : le système)
+  actorId    String?
+  /// Par exemple player.onboarded, pin.locked, country.opened
+  action     String
+  targetType String?
+  targetId   String?
+  /// Avant / après et détails, sans secret
+  data       Json     @default("{}")
+  ip         String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+
+  @@index([actorId, createdAt])
+  @@index([targetType, targetId])
+  @@index([createdAt])
+  @@map("auditLog")
 }

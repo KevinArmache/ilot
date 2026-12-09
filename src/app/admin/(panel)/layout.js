@@ -4,6 +4,7 @@ import { signOutAction } from '@/actions/admin';
 import { loadTranslations } from '@/i18n/translations';
 import { SITE_NAME } from '@/lib/site';
 import { IslandMark } from '@/components/site/island-mark';
+import { PanelNav } from '@/components/admin/panel-nav';
 
 async function AdminUser() {
   const [session, t] = await Promise.all([requireAdmin(), loadTranslations('fr')]);
@@ -36,6 +37,13 @@ export default async function PanelLayout({ children }) {
             {SITE_NAME}
             <span className="text-xs font-normal text-mist">{t.admin.panel.label}</span>
           </p>
+          <PanelNav
+            label={t.admin.panel.nav.label}
+            links={[
+              { href: '/admin', label: t.admin.panel.nav.dashboard },
+              { href: '/admin/countries', label: t.admin.panel.nav.countries },
+            ]}
+          />
           <Suspense fallback={<p className="text-xs text-mist">…</p>}>
             <AdminUser />
           </Suspense>

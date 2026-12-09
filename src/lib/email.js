@@ -1,8 +1,9 @@
 // Envoi des e-mails de compte (confirmation de l'adresse, nouveau mot de passe).
-// Le fournisseur d'e-mails n'est pas encore choisi. Hors production, chaque message est
-// écrit dans la console et gardé dans une boîte d'envoi en mémoire (utilisée par les tests).
-// En production, l'envoi échoue tant qu'aucun fournisseur n'est branché : on ne fait
-// jamais semblant d'envoyer.
+// - Avec RESEND_API_KEY et EMAIL_FROM : envoi par Resend (API HTTP, offre gratuite).
+// - Sinon, hors production : message écrit dans la console et gardé dans une boîte d'envoi
+//   en mémoire (utilisée par les tests).
+// - Sinon, en production : l'envoi échoue. On ne fait jamais semblant d'envoyer.
+// Les tests (NODE_ENV=test) n'envoient jamais de vrai e-mail.
 // Pas de 'server-only' ni d'alias '@/' : module chargé par src/lib/auth.js (CLI Better Auth).
 
 const OUTBOX_LIMIT = 50;
@@ -17,9 +18,29 @@ export const devOutbox = (globalForEmail.__ilotEmailOutbox ??= []);
 
 /**
  * @param {{ to: string, subject: string, text: string }} message
+ * @param {{ apiKey: string, from: string }} config
+ * @returns {Promise<void>}
+ */
+async function sendWithResend({ to, subject, text }, { apiKey, from }) {
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from, to: [to], subject, text }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) throw new Error(`Email provider error: HTTP ${response.status}`);
+}
+
+/**
+ * @param {{ to: string, subject: string, text: string }} message
  * @returns {Promise<void>}
  */
 export async function sendEmail({ to, subject, text }) {
+  const apiKey = process.env.RESEND_API_KEY;
+  const from = process.env.EMAIL_FROM;
+  if (apiKey && from && process.env.NODE_ENV !== 'test') {
+    return sendWithResend({ to, subject, text }, { apiKey, from });
+  }
   if (process.env.NODE_ENV === 'production') {
     throw new Error('Email provider is not configured');
   }
@@ -50,8 +71,23 @@ export function fillTemplate(template, values) {
 }
 
 /**
- * Envoie un e-mail de compte contenant un lien à usage unique.
- * La langue du compte n'est pas encore enregistrée : langue par défaut.
+ * Langue de l'e-mail : celle de l'interface (cookie) quand l'envoi part d'une requête du site,
+ * sinon la langue par défaut (CLI, tests).
+ *
+ * @returns {Promise<import('../i18n/config.js').Locale>}
+ */
+async function emailLocale() {
+  const { LOCALE_COOKIE, resolveLocale } = await import('../i18n/config.js');
+  try {
+    const { cookies } = await import('next/headers');
+    return resolveLocale((await cookies()).get(LOCALE_COOKIE)?.value);
+  } catch {
+    return resolveLocale(undefined);
+  }
+}
+
+/**
+ * Envoie un e-mail de compte contenant un lien à usage unique, dans la langue de l'interface.
  *
  * @param {AccountEmailKind} kind
  * @param {string} to
@@ -61,7 +97,6 @@ export function fillTemplate(template, values) {
 export async function sendAccountEmail(kind, to, url) {
   // Import dynamique : ce module est aussi lu par le CLI Better Auth, qui n'a pas besoin des traductions.
   const { loadTranslations } = await import('../i18n/translations.js');
-  const { defaultLocale } = await import('../i18n/config.js');
-  const t = (await loadTranslations(defaultLocale)).email[kind];
+  const t = (await loadTranslations(await emailLocale())).email[kind];
   await sendEmail({ to, subject: t.subject, text: fillTemplate(t.text, { url }) });
 }

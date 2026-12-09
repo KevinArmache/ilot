@@ -47,7 +47,9 @@
       "No hidden costs.",
       "Your island can't be bought: it only grows with your savings.",
       "Your money stays yours: no administrator can change it alone."
-    ]
+    ],
+    "signUp": "Create my account",
+    "signIn": "Sign in"
   },
   "notFound": {
     "title": "This page doesn't exist",
@@ -96,7 +98,156 @@
         "title": "Dashboard",
         "lead": "The technical foundation is in place. Panel sections will arrive milestone by milestone.",
         "signedInAs": "Signed in as"
+      },
+      "nav": {
+        "label": "Panel sections",
+        "dashboard": "Dashboard",
+        "countries": "Countries"
+      },
+      "countries": {
+        "metaTitle": "Countries",
+        "title": "Countries and currencies",
+        "lead": "A closed country accepts no new players. Only open a country once the licensed partner and the local legal opinion are in place. Every change is written to the audit log.",
+        "currency": "Currency",
+        "milestones": "Milestones",
+        "open": "Open",
+        "closed": "Closed",
+        "openAction": "Open",
+        "closeAction": "Close"
       }
     }
+  },
+  "account": {
+    "shell": {
+      "home": "Îlot, back to the home page"
+    },
+    "fields": {
+      "email": "Email",
+      "password": "Password",
+      "newPassword": "New password",
+      "passwordConfirmation": "Confirm your password",
+      "passwordHint": "At least 10 characters. A sentence you can easily remember makes a good password."
+    },
+    "signUp": {
+      "metaTitle": "Create an account",
+      "metaDescription": "Create your Îlot account with your email and a password. You will then choose your country, your currency and your mobile money number.",
+      "title": "Create your account",
+      "lead": "Your email and a password are enough. The rest comes right after.",
+      "submit": "Create my account",
+      "pending": "Creating…",
+      "done": "Almost done. Open the email sent to {email} and tap the link to activate your account. Check your spam folder too.",
+      "haveAccount": "Already have an account?",
+      "signInLink": "Sign in"
+    },
+    "signIn": {
+      "metaTitle": "Sign in",
+      "metaDescription": "Sign in to Îlot to find your island and your savings.",
+      "title": "Welcome back",
+      "lead": "Sign in to find your island.",
+      "submit": "Sign in",
+      "pending": "Signing in…",
+      "forgot": "Forgot your password?",
+      "noAccount": "No account yet?",
+      "signUpLink": "Create an account",
+      "resetDone": "Your password has been changed. You can sign in."
+    },
+    "forgotPassword": {
+      "metaTitle": "Forgot password",
+      "title": "Forgot password",
+      "lead": "Enter the email of your account. You will receive a link to choose a new password.",
+      "submit": "Send me the link",
+      "pending": "Sending…",
+      "done": "If an account exists for this address, an email is on its way. The link is valid for 30 minutes.",
+      "back": "Back to sign in"
+    },
+    "resetPassword": {
+      "metaTitle": "New password",
+      "title": "New password",
+      "lead": "Choose your new password. Sessions open on your other devices will be closed.",
+      "submit": "Save",
+      "pending": "Saving…",
+      "invalidLink": "This link is no longer valid. Ask for a new email.",
+      "newLink": "Get a new link",
+      "back": "Back to sign in"
+    },
+    "errors": {
+      "invalidEmail": "This email address does not look valid.",
+      "passwordLength": "Your password must be between 10 and 128 characters long.",
+      "passwordMismatch": "The two passwords do not match.",
+      "invalidCredentials": "Incorrect email or password.",
+      "notVerified": "Your address is not confirmed yet. We just sent you the link again.",
+      "banned": "This account is suspended. Please contact support.",
+      "twoFactor": "This account uses two-factor authentication: sign in from the admin panel.",
+      "tooManyAttempts": "Too many attempts. Try again in a few minutes.",
+      "unavailable": "The service is not responding right now. Try again a little later."
+    }
+  },
+  "onboarding": {
+    "metaTitle": "First settings",
+    "title": "A few more settings",
+    "lead": "This information is used for your mobile money deposits and withdrawals. You only give it once.",
+    "country": "Country",
+    "countryPlaceholder": "Choose your country",
+    "currency": "Savings currency",
+    "currencyHint": "Your island and your milestones will be counted in this currency.",
+    "language": "Language",
+    "legalName": "Full name",
+    "legalNameHint": "As it appears on your mobile money account.",
+    "mobileMoney": "Mobile money number",
+    "mobileMoneyHint": "The number that will send your deposits and receive your withdrawals.",
+    "pin": "PIN code (4 digits)",
+    "pinHint": "It will confirm every withdrawal. Avoid 1234, 0000 or your year of birth.",
+    "pinConfirmation": "Confirm your PIN code",
+    "submit": "Confirm",
+    "pending": "Saving…",
+    "closedTitle": "Îlot is not open yet",
+    "closedBody": "Sign-ups open country by country. Your account is created: we will let you know by email.",
+    "errors": {
+      "generic": "Check the highlighted fields.",
+      "tooManyAttempts": "Too many attempts. Try again in a minute.",
+      "countryCode": {
+        "required": "Choose your country.",
+        "closed": "Îlot is not open in this country yet."
+      },
+      "currencyCode": {
+        "currency": "Choose the currency of your country or the dollar."
+      },
+      "locale": {
+        "required": "Choose a language."
+      },
+      "legalName": {
+        "required": "Enter your full name (2 to 120 characters)."
+      },
+      "localNumber": {
+        "invalid": "This number does not match the chosen country."
+      },
+      "pin": {
+        "format": "The PIN code has exactly 4 digits.",
+        "trivial": "This code is too easy to guess. Choose another one.",
+        "mismatch": "The two codes do not match."
+      }
+    }
+  },
+  "island": {
+    "metaTitle": "My island",
+    "greeting": "Hello {name}",
+    "balanceTitle": "Your savings",
+    "available": "Available",
+    "locked": "Locked",
+    "nextMilestone": "Only {amount} to go before your next milestone.",
+    "house": "Your house",
+    "houseLevels": {
+      "cabin": "Cabin",
+      "house": "House",
+      "villa": "Villa",
+      "building": "Building",
+      "tower": "Tower",
+      "skyscraper": "Skyscraper"
+    },
+    "extraFloors": "+{count} floors",
+    "deposit": "Deposit",
+    "depositSoon": "Mobile money deposits open soon.",
+    "sceneSoon": "Your 3D island is coming soon.",
+    "signOut": "Sign out"
   }
 }

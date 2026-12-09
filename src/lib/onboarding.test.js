@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest';
+import { parseOnboarding, toInternationalNumber } from './onboarding.js';
+
+const COUNTRIES = [
+  { code: 'CD', currencyCode: 'CDF', dialCode: '+243', isOpen: true },
+  { code: 'CI', currencyCode: 'XOF', dialCode: '+225', isOpen: false },
+];
+
+const valid = {
+  countryCode: 'CD',
+  currencyCode: 'CDF',
+  locale: 'fr',
+  legalName: '  Awa   Mbuyi ',
+  localNumber: '081 234 5678',
+  pin: '2580',
+  pinConfirmation: '2580',
+};
+
+describe('toInternationalNumber', () => {
+  it.each([
+    ['081 234 5678', '+243812345678'],
+    ['0812345678', '+243812345678'],
+    ['812345678', '+243812345678'],
+    ['+243812345678', '+243812345678'],
+    ['00243812345678', '+243812345678'],
+    ['081-234-56.78', '+243812345678'],
+  ])('%s → %s', (input, expected) => {
+    expect(toInternationalNumber(input, '+243')).toBe(expected);
+  });
+
+  it.each(['', 'abc', '12', '+2250701020304', '+24381'])('refuse %s', (input) => {
+    expect(toInternationalNumber(input, '+243')).toBeNull();
+  });
+});
+
+describe('parseOnboarding', () => {
+  it('accepte un formulaire complet et nettoie les saisies', () => {
+    expect(parseOnboarding(valid, COUNTRIES)).toEqual({
+      ok: true,
+      data: {
+        countryCode: 'CD',
+        currencyCode: 'CDF',
+        locale: 'fr',
+        legalName: 'Awa Mbuyi',
+        mobileMoneyNumber: '+243812345678',
+        pin: '2580',
+      },
+    });
+  });
+
+  it('accepte le dollar à la place de la monnaie du pays (D12)', () => {
+    expect(parseOnboarding({ ...valid, currencyCode: 'USD' }, COUNTRIES)).toMatchObject({ ok: true });
+  });
+
+  it('refuse une monnaie d’un autre pays', () => {
+    expect(parseOnboarding({ ...valid, currencyCode: 'XOF' }, COUNTRIES)).toEqual({
+      ok: false,
+      errors: { currencyCode: 'currency' },
+    });
+  });
+
+  it('refuse un pays fermé ou inconnu', () => {
+    expect(
+      parseOnboarding({ ...valid, countryCode: 'CI', currencyCode: 'XOF', localNumber: '0701020304' }, COUNTRIES),
+    ).toMatchObject({ ok: false, errors: { countryCode: 'closed' } });
+    expect(parseOnboarding({ ...valid, countryCode: 'FR' }, COUNTRIES)).toMatchObject({
+      ok: false,
+      errors: { countryCode: 'required' },
+    });
+  });
+
+  it('signale chaque champ en défaut', () => {
+    const result = parseOnboarding(
+      { ...valid, locale: 'de', legalName: 'A', localNumber: '12', pin: '1234', pinConfirmation: '1234' },
+      COUNTRIES,
+    );
+    expect(result).toEqual({
+      ok: false,
+      errors: { locale: 'required', legalName: 'required', localNumber: 'invalid', pin: 'trivial' },
+    });
+  });
+
+  it('refuse deux codes PIN différents', () => {
+    expect(parseOnboarding({ ...valid, pinConfirmation: '2581' }, COUNTRIES)).toEqual({
+      ok: false,
+      errors: { pin: 'mismatch' },
+    });
+  });
+});
