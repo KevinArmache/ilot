@@ -1,6 +1,6 @@
 import { config } from 'dotenv';
 
-// Tests d'intégration : charge le .env local (base Neon, Redis Docker).
+// Tests d'intégration : charge le .env local (base Neon, Upstash Redis).
 // Les tests créent des comptes de test aléatoires et les suppriment à la fin.
 config({ quiet: true });
 

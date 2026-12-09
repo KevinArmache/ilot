@@ -1,38 +1,69 @@
 # Îlot
 
 Tirelire en ligne en argent réel qui est aussi un jeu : plus on épargne, plus son île grandit.
-Application Next.js (PWA), Prisma + Neon, Better Auth.
+Application Next.js (PWA), Prisma + Neon, Better Auth, Upstash Redis.
 
 ## Démarrer
 
-Prérequis : Node.js 24, pnpm 11, Docker Desktop (pour Redis).
+Prérequis : Node.js 24, pnpm 11.
 
 ```bash
 pnpm install              # installe et génère le client Prisma
 cp .env.example .env      # puis compléter (voir ci-dessous)
-docker compose up -d      # Redis local pour le worker
 pnpm db:migrate           # applique les migrations (prisma migrate deploy)
 pnpm dev                  # http://localhost:3000 (panel : /admin)
-pnpm worker               # tâches de fond (BullMQ), dans un second terminal
 ```
 
-Créer le premier administrateur (l'inscription est fermée) :
+Créer le premier administrateur (les admins ne s'inscrivent pas, ils sont créés) :
 
 ```bash
 pnpm auth:create-admin --email prenom@exemple.com --password "un-mot-de-passe-long"
 ```
 
+## Comptes
+
+Tout le monde se connecte par **e-mail et mot de passe** (une seule instance Better Auth).
+
+- Joueurs : inscription libre, adresse à confirmer par lien avant la première connexion,
+  nouveau mot de passe par lien (les sessions ouvertes sont alors fermées).
+- Administrateurs : rôle `admin`, posé par un administrateur, jamais par l'inscription.
+- En développement, les e-mails ne partent pas : ils s'affichent dans la console de `pnpm dev`.
+  En production, l'envoi échoue tant qu'aucun fournisseur d'e-mails n'est branché.
+
 ## Variables d'environnement
 
-| Variable | Rôle |
-|---|---|
-| `DATABASE_URL` | Neon, connexion **poolée** (hôte `-pooler`), utilisée par l'application |
-| `DIRECT_URL` | Neon, connexion directe (même URL sans `-pooler`), pour les migrations |
-| `BETTER_AUTH_SECRET` | secret de session (32 caractères minimum) |
-| `BETTER_AUTH_URL`, `NEXT_PUBLIC_SITE_URL` | URL publique du site |
-| `REDIS_URL` | Redis du worker (`redis://localhost:6379` en local) |
+| Variable                                             | Rôle                                                                    |
+| ---------------------------------------------------- | ----------------------------------------------------------------------- |
+| `DATABASE_URL`                                       | Neon, connexion **poolée** (hôte `-pooler`), utilisée par l'application |
+| `DIRECT_URL`                                         | Neon, connexion directe (même URL sans `-pooler`), pour les migrations  |
+| `BETTER_AUTH_SECRET`                                 | secret de session (32 caractères minimum)                               |
+| `BETTER_AUTH_URL`, `NEXT_PUBLIC_SITE_URL`            | URL publique du site                                                    |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Upstash Redis (onglet REST API de la base)                              |
 
 Pour l'instant, `.env` pointe sur la branche **production** de Neon (une branche de développement viendra plus tard).
+
+## Offres gratuites
+
+Le projet est pensé pour tenir sur Vercel Hobby, Upstash Free et Neon Free.
+
+| Service       | Usage                             | Limites à surveiller                                                                                                                                      |
+| ------------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Vercel Hobby  | pages, server actions, routes API | 1 M d'appels de fonctions et 4 h de CPU actif par mois ; tâches planifiées une fois par jour au plus. Au-delà, le compte peut être mis en pause 30 jours. |
+| Upstash Redis | limitation de débit, cache court  | 500 000 commandes par mois, 250 Mo                                                                                                                        |
+| Neon          | toutes les données, dont l'argent | stockage et heures de calcul de l'offre                                                                                                                   |
+
+Règles qui en découlent :
+
+- **Aucun processus permanent** (pas de worker, pas de connexion Redis ouverte) : tout passe par
+  des requêtes HTTP courtes. Redis est appelé en REST (`src/lib/redis.js`).
+- **Tâches de fond** : une tâche Vercel Cron quotidienne pour le rapprochement et les
+  traitements de fin de mois ; Upstash QStash (1 000 messages par jour gratuits) pour ce qui
+  doit partir à une date précise (fin d'un blocage, déblocage d'urgence, rappels). QStash
+  appelle une route API signée, donc rien ne tourne en continu.
+- **Redis ne garde rien d'important** : on peut le vider sans perdre d'argent ni de compte.
+- **Limites de débit** : celles de Better Auth (en base) pour `/api/auth/*`, celles d'Upstash
+  (`src/lib/rate-limit.js`) pour les server actions sensibles, en fenêtre fixe pour limiter
+  le nombre de commandes.
 
 ## Ajouter une migration
 
@@ -43,15 +74,15 @@ Pour l'instant, `.env` pointe sur la branche **production** de Neon (une branche
 
 ## Scripts
 
-| Script | Rôle |
-|---|---|
-| `pnpm test` | tests unitaires (sans réseau) |
-| `pnpm test:integration` | tests contre Neon et Redis local (comptes de test supprimés à la fin) |
-| `pnpm test:e2e` | parcours Playwright, ordinateur et mobile |
-| `pnpm check` | vérification des types JSDoc (`checkJs`) |
-| `pnpm lint` | ESLint |
-| `pnpm auth:generate` | régénère les tables Better Auth dans `prisma/schema.prisma` |
-| `pnpm icons:generate` | régénère favicon et icônes à partir de `src/lib/brand.js` |
+| Script                  | Rôle                                                                           |
+| ----------------------- | ------------------------------------------------------------------------------ |
+| `pnpm test`             | tests unitaires (sans réseau)                                                  |
+| `pnpm test:integration` | tests contre Neon et Upstash (comptes et compteurs de test supprimés à la fin) |
+| `pnpm test:e2e`         | parcours Playwright, ordinateur et mobile                                      |
+| `pnpm check`            | vérification des types JSDoc (`checkJs`)                                       |
+| `pnpm lint`             | ESLint                                                                         |
+| `pnpm auth:generate`    | régénère les tables Better Auth dans `prisma/schema.prisma`                    |
+| `pnpm icons:generate`   | régénère favicon et icônes à partir de `src/lib/brand.js`                      |
 
 ## Organisation
 
@@ -65,8 +96,7 @@ src/actions/       server actions
 src/components/    composants (ui, site, admin)
 src/views/         vues de pages
 src/i18n/          langues (fr, en) et fichiers de traduction
-src/lib/           Prisma, Better Auth, accès (dal.js), règles métier
-src/worker/        processus BullMQ (`pnpm worker`)
+src/lib/           Prisma, Better Auth, Redis, accès (dal.js), règles métier
 src/proxy.js       premier filtre des routes /admin
 ```
 

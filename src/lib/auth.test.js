@@ -5,25 +5,30 @@ import { auth, AUTH_COOKIE_PREFIX } from './auth.js';
 const { options } = auth;
 
 describe('configuration Better Auth', () => {
-  it('ferme toute inscription par e-mail', () => {
-    expect(options.emailAndPassword?.enabled).toBe(true);
-    expect(options.emailAndPassword?.disableSignUp).toBe(true);
-    expect(options.disabledPaths).toContain('/sign-up/email');
+  it('ouvre l’inscription par e-mail et mot de passe, avec adresse confirmée', () => {
+    expect(options.emailAndPassword).toMatchObject({
+      enabled: true,
+      requireEmailVerification: true,
+      autoSignIn: false,
+      minPasswordLength: 10,
+    });
+    expect(options.emailAndPassword).not.toHaveProperty('disableSignUp', true);
+    expect(options.disabledPaths ?? []).not.toContain('/sign-up/email');
   });
 
-  it('interdit la connexion par téléphone avec mot de passe (les joueurs n’en ont pas)', () => {
-    expect(options.disabledPaths).toEqual(
-      expect.arrayContaining([
-        '/sign-in/phone-number',
-        '/phone-number/request-password-reset',
-        '/phone-number/reset-password',
-      ]),
-    );
+  it('ferme les sessions ouvertes quand le mot de passe est réinitialisé', () => {
+    expect(options.emailAndPassword?.revokeSessionsOnPasswordReset).toBe(true);
   });
 
-  it('charge les plugins téléphone, double authentification et admin', () => {
+  it('envoie le lien de confirmation à l’inscription', () => {
+    expect(options.emailVerification).toMatchObject({ sendOnSignUp: true, autoSignInAfterVerification: true });
+    expect(options.emailVerification?.sendVerificationEmail).toBeTypeOf('function');
+  });
+
+  it('ne charge plus la connexion par téléphone', () => {
     const ids = (options.plugins ?? []).map((plugin) => plugin.id);
-    expect(ids).toEqual(expect.arrayContaining(['phone-number', 'two-factor', 'admin']));
+    expect(ids).not.toContain('phone-number');
+    expect(ids).toEqual(expect.arrayContaining(['two-factor', 'admin']));
     // nextCookies doit rester le dernier plugin
     expect(ids.at(-1)).toBe('next-cookies');
   });
@@ -32,10 +37,11 @@ describe('configuration Better Auth', () => {
     expect(options.advanced?.cookiePrefix).toBe(AUTH_COOKIE_PREFIX);
   });
 
-  it('limite les envois et les vérifications de code', () => {
+  it('limite les inscriptions, connexions et envois d’e-mails', () => {
     const rules = options.rateLimit?.customRules ?? {};
-    expect(rules['/phone-number/send-otp']).toMatchObject({ max: 3 });
-    expect(rules['/phone-number/verify']).toMatchObject({ max: 5 });
+    expect(rules['/sign-up/email']).toMatchObject({ max: 5 });
     expect(rules['/sign-in/email']).toMatchObject({ max: 5 });
+    expect(rules['/request-password-reset']).toMatchObject({ max: 3 });
+    expect(rules['/send-verification-email']).toMatchObject({ max: 3 });
   });
 });

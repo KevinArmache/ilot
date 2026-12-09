@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isE164, placeholderEmailForPhone } from './phone.js';
+import { isE164 } from './phone.js';
 
 describe('isE164', () => {
   it.each(['+243812345678', '+2250701020304', '+233201234567', '+254712345678'])('accepte %s', (phone) => {
@@ -12,10 +12,4 @@ describe('isE164', () => {
       expect(isE164(phone)).toBe(false);
     },
   );
-});
-
-describe('placeholderEmailForPhone', () => {
-  it('produit une adresse technique non routable, unique par numéro', () => {
-    expect(placeholderEmailForPhone('+243812345678')).toBe('243812345678@phone.ilot.invalid');
-  });
 });

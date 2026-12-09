@@ -17,15 +17,16 @@ jobs:
     name: Lint, JSDoc, tests, build
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # Valeurs factices : la CI ne se connecte à aucune base ni à aucun Redis.
-    # Les tests d'intégration (Neon + Redis) se lancent en local avec `pnpm test:integration`.
+    # Valeurs factices : la CI ne se connecte ni à Neon ni à Upstash.
+    # Les tests d'intégration se lancent en local avec `pnpm test:integration`.
     env:
       DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
       DIRECT_URL: postgresql://ci:ci@localhost:5432/ci
       BETTER_AUTH_SECRET: ci-placeholder-secret-never-used-outside-ci
       BETTER_AUTH_URL: http://localhost:3000
       NEXT_PUBLIC_SITE_URL: http://localhost:3000
-      REDIS_URL: redis://localhost:6379
+      UPSTASH_REDIS_REST_URL: https://ci-placeholder.upstash.io
+      UPSTASH_REDIS_REST_TOKEN: ci-placeholder-token
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
       - uses: actions/checkout@v7

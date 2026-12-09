@@ -59,8 +59,15 @@
     "body": "Cette page est réservée aux administrateurs d'Îlot.",
     "back": "Retour à l'accueil"
   },
-  "sms": {
-    "otp": "Ton code Îlot : {code}. Il expire dans 5 minutes. Ne le donne à personne."
+  "email": {
+    "verifyEmail": {
+      "subject": "Confirme ton adresse e-mail",
+      "text": "Bienvenue sur Îlot.\n\nPour activer ton compte, ouvre ce lien :\n{url}\n\nLe lien expire dans 24 heures. Si tu n'as pas créé de compte, ignore ce message."
+    },
+    "resetPassword": {
+      "subject": "Choisis un nouveau mot de passe",
+      "text": "Tu as demandé un nouveau mot de passe pour ton compte Îlot.\n\nOuvre ce lien pour le choisir :\n{url}\n\nLe lien expire dans 30 minutes. Si tu n'as rien demandé, ignore ce message : ton mot de passe actuel reste valable."
+    }
   },
   "admin": {
     "meta": {
@@ -77,7 +84,8 @@
       "pending": "Connexion…",
       "errors": {
         "invalid": "E-mail ou mot de passe incorrect.",
-        "twoFactorUnavailable": "Ce compte utilise la double authentification, qui n'est pas encore disponible sur cet écran."
+        "twoFactorUnavailable": "Ce compte utilise la double authentification, qui n'est pas encore disponible sur cet écran.",
+        "tooManyAttempts": "Trop d'essais. Réessayez dans quelques minutes."
       }
     },
     "panel": {

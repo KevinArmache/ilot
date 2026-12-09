@@ -36,9 +36,11 @@ describe('fichiers de traduction', () => {
     }
   });
 
-  it('le texte du SMS contient le code', () => {
-    expect(fr.sms.otp).toContain('{code}');
-    expect(en.sms.otp).toContain('{code}');
+  it('les e-mails de compte contiennent le lien', () => {
+    for (const dictionary of [fr, en]) {
+      expect(dictionary.email.verifyEmail.text).toContain('{url}');
+      expect(dictionary.email.resetPassword.text).toContain('{url}');
+    }
   });
 });
 

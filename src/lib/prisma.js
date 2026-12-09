@@ -4,7 +4,7 @@ import { PrismaNeon } from '@prisma/adapter-neon';
 // Client Prisma unique (réutilisé entre les rechargements à chaud en dev).
 // DATABASE_URL est la connexion poolée de Neon (hôte -pooler).
 // Pas d'import 'server-only' ni d'alias '@/' ici : ce module est aussi chargé
-// par le CLI Better Auth et par le worker. Les garde-fous serveur sont posés
+// par le CLI Better Auth et par les scripts. Les garde-fous serveur sont posés
 // dans les modules de plus haut niveau (src/lib/dal.js, src/lib/data...).
 const globalForPrisma = /** @type {typeof globalThis & { __ilotPrisma?: PrismaClient }} */ (globalThis);
 

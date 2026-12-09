@@ -7,6 +7,8 @@ import { APIError } from 'better-auth/api';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { canAccessAdmin } from '@/lib/access';
+import { consumeRateLimit } from '@/lib/rate-limit';
+import { clientIp } from '@/lib/request';
 import { loadTranslations } from '@/i18n/translations';
 
 const signInSchema = z.object({
@@ -33,6 +35,14 @@ export async function signInAction(_previousState, formData) {
   });
   if (!parsed.success) return { error: t.errors.invalid };
 
+  // Limite les essais avant toute requête à la base (les limites de Better Auth
+  // ne s'appliquent pas aux appels serveur comme celui-ci).
+  const requestHeaders = await headers();
+  const allowed =
+    (await consumeRateLimit('adminSignInIp', clientIp(requestHeaders))) &&
+    (await consumeRateLimit('adminSignInEmail', parsed.data.email));
+  if (!allowed) return { error: t.errors.tooManyAttempts };
+
   const account = await prisma.user.findUnique({
     where: { email: parsed.data.email },
     select: { role: true, banned: true },
@@ -41,7 +51,7 @@ export async function signInAction(_previousState, formData) {
 
   let result;
   try {
-    result = await auth.api.signInEmail({ body: parsed.data, headers: await headers() });
+    result = await auth.api.signInEmail({ body: parsed.data, headers: requestHeaders });
   } catch (error) {
     if (error instanceof APIError) return { error: t.errors.invalid };
     throw error;
