@@ -16,4 +16,14 @@ export function getSiteUrl() {
 export const PUBLIC_PATHS = ['', '/sign-up', '/sign-in'];
 
 // Chemins jamais indexés (espace joueur, liens personnels, panel).
-export const PRIVATE_PATHS = ['/admin', '/api/', '/island', '/onboarding', '/forgot-password', '/reset-password'];
+export const PRIVATE_PATHS = [
+  '/admin',
+  '/api/',
+  '/island',
+  '/onboarding',
+  '/forgot-password',
+  '/reset-password',
+  '/deposit',
+  '/withdraw',
+  '/payments',
+];

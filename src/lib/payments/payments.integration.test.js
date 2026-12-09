@@ -7,6 +7,7 @@ import { saveOnboarding } from '../player.js';
 import { ACCOUNT_KINDS } from '../ledger/accounts.js';
 import { getBalances, verifyLedger } from '../ledger/balances.js';
 import { createTestProvider, signTestEvent } from './test-provider.js';
+import { runReconciliation } from './reconcile.js';
 import {
   applyProviderEvent,
   createDeposit,
@@ -446,6 +447,29 @@ describe('garde-fous de la base', () => {
       expect(await rejects(tx, () => tx.island.update({ where: { userId }, data: { record: 0n } }))).toMatch(
         /never decreases/,
       );
+    });
+  });
+});
+
+describe('rapprochement', () => {
+  it('sans écart : ok, inscrit au journal ; un paiement à vérifier déclenche une alerte', async () => {
+    await withPlayer(async (tx, userId) => {
+      await fund(tx, userId, 50_000n);
+      const clean = await runReconciliation({ provider, db: tx });
+      expect(clean).toMatchObject({ ok: true, ledgerOk: true, needsReview: 0 });
+
+      const deposit = await createDeposit(
+        { userId, amount: 10_000n, idempotencyKey: randomUUID(), provider },
+        { db: tx },
+      );
+      await applyProviderEvent('test', eventFor(deposit, 'succeeded', { amount: 1n }), { db: tx });
+      const alert = await runReconciliation({ provider, db: tx });
+      expect(alert).toMatchObject({ ok: false, ledgerOk: true, needsReview: 1 });
+      const last = await tx.auditLog.findFirstOrThrow({
+        where: { action: { startsWith: 'reconciliation.' } },
+        orderBy: { id: 'desc' },
+      });
+      expect(last.action).toBe('reconciliation.alert');
     });
   });
 });

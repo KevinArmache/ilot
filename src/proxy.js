@@ -3,7 +3,7 @@ import { getSessionCookie } from 'better-auth/cookies';
 
 // Proxy (le « middleware » de Next.js 16) : premier filtre, optimiste.
 // Sans cookie de session : /admin renvoie vers la connexion du panel, l'espace joueur
-// (/island, /onboarding) vers la connexion des joueurs.
+// (île, premier réglage, dépôt, retrait, paiements) vers la connexion des joueurs.
 // La vraie vérification (session valide, rôle, profil) est faite côté serveur par
 // src/lib/dal.js dans chaque page et chaque action.
 const ADMIN_SIGN_IN = '/admin/sign-in';
@@ -27,5 +27,14 @@ export function proxy(request) {
 }
 
 export const config = {
-  matcher: ['/admin', '/admin/:path*', '/island', '/island/:path*', '/onboarding'],
+  matcher: [
+    '/admin',
+    '/admin/:path*',
+    '/island',
+    '/island/:path*',
+    '/onboarding',
+    '/deposit',
+    '/withdraw',
+    '/payments/:path*',
+  ],
 };

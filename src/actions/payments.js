@@ -1,0 +1,190 @@
+'use server';
+
+import { randomUUID } from 'node:crypto';
+import { headers } from 'next/headers';
+import { refresh } from 'next/cache';
+import { redirect } from 'next/navigation';
+import { requireProfile } from '@/lib/dal';
+import { prisma } from '@/lib/prisma';
+import { parseMoneyInput } from '@/lib/money-input';
+import { formatMoney } from '@/lib/money-format';
+import { fillTemplate } from '@/lib/email';
+import { checkUserPin } from '@/lib/player-pin';
+import { consumeRateLimit } from '@/lib/rate-limit';
+import { getActiveProvider } from '@/lib/payments/active';
+import { signTestEvent } from '@/lib/payments/test-provider';
+import {
+  applyProviderEvent,
+  createDeposit,
+  createWithdrawal,
+  PaymentError,
+  refreshPayment,
+} from '@/lib/payments/service';
+import { getLocale } from '@/i18n/server';
+import { loadTranslations } from '@/i18n/translations';
+
+/** @typedef {{ error?: string, values?: Record<string, string> }} PaymentFormState */
+
+const KEY_PATTERN = /^[0-9a-f-]{36}$/;
+
+/**
+ * Message lisible pour un refus du service de paiement.
+ *
+ * @param {unknown} error
+ * @param {import('@/i18n/translations').Translations['payments']['errors']} errors
+ * @param {(amount: bigint) => string} money
+ * @returns {string | null}
+ */
+function paymentErrorMessage(error, errors, money) {
+  if (!(error instanceof PaymentError)) return null;
+  if (error.code === 'limit_min' && error.bound !== undefined)
+    return fillTemplate(errors.min, { amount: money(error.bound) });
+  if (error.code === 'limit_max' && error.bound !== undefined)
+    return fillTemplate(errors.max, { amount: money(error.bound) });
+  if (error.code === 'insufficient_funds') return errors.insufficient;
+  if (error.code === 'payouts_unavailable') return errors.payoutsUnavailable;
+  return errors.unavailable;
+}
+
+/**
+ * Commun aux deux formulaires : joueur, fournisseur, montant, limite de débit.
+ *
+ * @param {FormData} formData
+ */
+async function readPaymentForm(formData) {
+  const { session, profile } = await requireProfile();
+  const locale = await getLocale();
+  const t = (await loadTranslations(locale)).payments;
+  const money = (/** @type {bigint} */ amount) => formatMoney(amount, profile.currency, locale);
+  const values = { amount: String(formData.get('amount') ?? '').slice(0, 40) };
+  const idempotencyKey = String(formData.get('idempotencyKey') ?? '');
+  const provider = getActiveProvider();
+  /** @type {string | null} */
+  let error = null;
+  if (!provider) error = t.errors.closed;
+  else if (!KEY_PATTERN.test(idempotencyKey)) error = t.errors.expiredForm;
+  const amount = parseMoneyInput(values.amount, profile.currency.decimals);
+  if (!error && amount === null) error = t.errors.amount;
+  if (!error && !(await consumeRateLimit('paymentUser', session.user.id))) error = t.errors.tooManyAttempts;
+  return { session, profile, t, money, values, idempotencyKey, provider, amount, error };
+}
+
+/**
+ * Dépôt : crée l'encaissement puis ouvre la page du paiement (validation sur le téléphone).
+ *
+ * @param {PaymentFormState | null} _previousState
+ * @param {FormData} formData
+ * @returns {Promise<PaymentFormState>}
+ */
+export async function startDepositAction(_previousState, formData) {
+  const form = await readPaymentForm(formData);
+  if (form.error || !form.provider || form.amount === null)
+    return { error: form.error ?? undefined, values: form.values };
+  let paymentId;
+  try {
+    ({ id: paymentId } = await createDeposit({
+      userId: form.session.user.id,
+      amount: form.amount,
+      idempotencyKey: form.idempotencyKey,
+      provider: form.provider,
+    }));
+  } catch (error) {
+    const message = paymentErrorMessage(error, form.t.errors, form.money);
+    if (message) return { error: message, values: form.values };
+    throw error;
+  }
+  redirect(`/payments/${paymentId}`);
+}
+
+/**
+ * Retrait : code PIN vérifié d'abord (dans sa propre transaction), puis mise de côté et envoi.
+ *
+ * @param {PaymentFormState | null} _previousState
+ * @param {FormData} formData
+ * @returns {Promise<PaymentFormState>}
+ */
+export async function startWithdrawalAction(_previousState, formData) {
+  const form = await readPaymentForm(formData);
+  if (form.error || !form.provider || form.amount === null)
+    return { error: form.error ?? undefined, values: form.values };
+
+  const pin = String(formData.get('pin') ?? '');
+  const pinCheck = await checkUserPin(form.session.user.id, pin, { headers: await headers() });
+  if (!pinCheck.ok) {
+    const { pin: pinErrors } = form.t.errors;
+    if (pinCheck.reason === 'wrong') {
+      return { error: fillTemplate(pinErrors.wrong, { count: pinCheck.attemptsLeft }), values: form.values };
+    }
+    if (pinCheck.reason === 'locked') return { error: pinErrors.locked, values: form.values };
+    return { error: pinErrors.missing, values: form.values };
+  }
+
+  let paymentId;
+  try {
+    ({ id: paymentId } = await createWithdrawal({
+      userId: form.session.user.id,
+      amount: form.amount,
+      idempotencyKey: form.idempotencyKey,
+      provider: form.provider,
+    }));
+  } catch (error) {
+    const message = paymentErrorMessage(error, form.t.errors, form.money);
+    if (message) return { error: message, values: form.values };
+    throw error;
+  }
+  redirect(`/payments/${paymentId}`);
+}
+
+/**
+ * Fournisseur de TEST seulement : simule la réponse de l'opérateur (validation ou refus sur le
+ * téléphone). La notification est signée puis vérifiée comme une vraie.
+ *
+ * @param {FormData} formData
+ */
+export async function simulateTestPaymentAction(formData) {
+  const { session } = await requireProfile();
+  const provider = getActiveProvider();
+  const secret = process.env.PAYMENTS_TEST_SECRET ?? '';
+  if (!provider?.isTest) return;
+  const outcome = formData.get('outcome') === 'failed' ? 'failed' : 'succeeded';
+  const payment = await prisma.payment.findFirst({
+    where: {
+      id: String(formData.get('paymentId') ?? ''),
+      userId: session.user.id,
+      provider: provider.id,
+      status: 'PENDING',
+    },
+  });
+  if (!payment?.providerRef) return;
+  const { body, headers: signed } = signTestEvent(
+    {
+      eventId: randomUUID(),
+      providerRef: payment.providerRef,
+      status: outcome,
+      amount: payment.providerAmount.toString(),
+      currency: payment.currency,
+      reason: outcome === 'failed' ? 'declined_on_phone' : undefined,
+    },
+    secret,
+  );
+  await applyProviderEvent(provider.id, provider.parseWebhook({ headers: signed, body }));
+  refresh();
+}
+
+/**
+ * Page d'un paiement en attente : demande le statut au fournisseur et ferme un dépôt expiré.
+ *
+ * @param {string} paymentId
+ */
+export async function refreshPaymentAction(paymentId) {
+  const { session } = await requireProfile();
+  const provider = getActiveProvider();
+  const payment = await prisma.payment.findFirst({
+    where: { id: String(paymentId), userId: session.user.id },
+    select: { id: true, status: true },
+  });
+  if (provider && payment && ['CREATED', 'PENDING'].includes(payment.status)) {
+    await refreshPayment(payment.id, { provider });
+  }
+  refresh();
+}

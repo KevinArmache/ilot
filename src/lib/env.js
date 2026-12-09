@@ -34,6 +34,12 @@ export const serverEnvSchema = z.object({
   // Envoi des e-mails par Resend (facultatif en développement : console).
   RESEND_API_KEY: optional(z.string().startsWith('re_', 'RESEND_API_KEY commence par re_')),
   EMAIL_FROM: optional(z.string().min(3)),
+  // Paiements : `test` (simulation locale, refusée sur la production Vercel). SasPay viendra
+  // avec sa documentation et ses clés (point ouvert n° 1). Vide : paiements fermés.
+  PAYMENT_PROVIDER: optional(z.enum(['test'])),
+  PAYMENTS_TEST_SECRET: optional(z.string().min(32, 'PAYMENTS_TEST_SECRET doit contenir au moins 32 caractères')),
+  // Secret envoyé par Vercel Cron à /api/cron/* (en-tête Authorization: Bearer).
+  CRON_SECRET: optional(z.string().min(32, 'CRON_SECRET doit contenir au moins 32 caractères')),
 });
 
 /** @typedef {z.infer<typeof serverEnvSchema>} ServerEnv */

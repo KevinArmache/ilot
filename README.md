@@ -51,6 +51,9 @@ Tout le monde se connecte par **e-mail et mot de passe** (une seule instance Bet
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Upstash Redis (onglet REST API de la base)                              |
 | `PIN_PEPPER`                                         | secret mêlé aux codes PIN avant hachage (32 caractères minimum)         |
 | `RESEND_API_KEY`, `EMAIL_FROM`                       | envoi des e-mails par Resend (facultatif en développement)              |
+| `PAYMENT_PROVIDER`                                   | prestataire de paiement actif (`test` pour l'instant)                   |
+| `PAYMENTS_TEST_SECRET`                               | signature des événements du prestataire de test (32 caractères minimum) |
+| `CRON_SECRET`                                        | jeton des tâches planifiées Vercel Cron (32 caractères minimum)         |
 
 Pour l'instant, `.env` pointe sur la branche **production** de Neon (une branche de développement viendra plus tard).
 
@@ -99,6 +102,29 @@ Règles qui en découlent :
 - **Tests** : les tests d'intégration du ledger tournent dans des transactions annulées, en
   monnaie `XTS` (code ISO réservé aux tests) : rien n'est enregistré.
 
+## Paiements
+
+- **États** (`src/lib/payments/service.js`, gardés aussi par trigger dans la base) :
+  `CREATED → PENDING | FAILED`, `PENDING → SUCCEEDED | FAILED | EXPIRED`, `EXPIRED → SUCCEEDED`
+  (dépôt confirmé en retard), `SUCCEEDED → REVERSED`.
+- **Dépôt** : rien n'est crédité avant la confirmation du prestataire. Le journal de dépôt et le
+  record de l'île sont écrits dans la même transaction que le changement d'état.
+- **Retrait** : la somme est mise de côté (`IN_TRANSIT`) dès la demande, avec le code PIN. En cas
+  d'échec, elle revient au joueur ; en cas de succès, elle part chez le prestataire.
+- **Prudence** : montant ou monnaie qui ne correspond pas, échec annoncé après un succès, retrait
+  sans réponse : le paiement passe « à vérifier » (`needsReview`) et rien n'est crédité ni rendu
+  automatiquement. La liste est dans `/admin/payments`.
+- **Webhooks** : `POST /api/payments/<prestataire>/webhook`. Un même événement n'est appliqué
+  qu'une fois (`paymentEvent`, unique par prestataire et identifiant).
+- **Prestataire de test** (`PAYMENT_PROVIDER=test`) : événements signés en HMAC-SHA256, boutons
+  « simuler » sur l'écran du paiement. Refusé quand `VERCEL_ENV=production`. L'adaptateur SasPay
+  attend sa documentation.
+- **Rapprochement** : Vercel Cron appelle chaque jour `/api/cron/reconcile` (jeton `CRON_SECRET`) :
+  relance des paiements en attente, `verifyLedger()`, comptage des paiements à vérifier. Le
+  résultat va au journal d'audit et sur le tableau de bord du panel.
+- **Plafonds** : réglage `payments.limits` par monnaie (valeurs provisoires en attendant les
+  niveaux de vérification d'identité).
+
 ## Ajouter une migration
 
 1. Modifier `prisma/schema.prisma`.
@@ -116,6 +142,7 @@ Règles qui en découlent :
 | `pnpm test:integration` | tests contre Neon et Upstash (comptes et compteurs de test supprimés à la fin) |
 | `pnpm test:db`          | tests de la base sur PGlite (PostgreSQL embarqué, toutes les migrations)       |
 | `pnpm test:e2e`         | parcours Playwright, ordinateur et mobile                                      |
+| `pnpm test:e2e:journey` | parcours complet (connexion, dépôt, retrait) sur une base PGlite jetable       |
 | `pnpm check`            | vérification des types JSDoc (`checkJs`)                                       |
 | `pnpm lint`             | ESLint                                                                         |
 | `pnpm auth:generate`    | régénère les tables Better Auth dans `prisma/schema.prisma`                    |
@@ -125,7 +152,7 @@ Règles qui en découlent :
 
 ```
 prisma/            schéma et migrations
-scripts/           scripts ponctuels (icônes)
+scripts/           scripts ponctuels (icônes, base et parcours e2e)
 e2e/               tests Playwright
 src/app/           pages, routes API, metadata (SEO, Open Graph, manifest)
 src/app/admin/     panel d'administration (rôle admin vérifié côté serveur)

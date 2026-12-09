@@ -33,6 +33,18 @@ describe('parseServerEnv', () => {
     expect(() => parseServerEnv({ ...valid, DATABASE_URL: 'mysql://localhost/db' })).toThrow(/DATABASE_URL/);
   });
 
+  it('paiements : fournisseur connu et secrets assez longs, ou rien', () => {
+    expect(
+      parseServerEnv({ ...valid, PAYMENT_PROVIDER: '', PAYMENTS_TEST_SECRET: '' }).PAYMENT_PROVIDER,
+    ).toBeUndefined();
+    expect(
+      parseServerEnv({ ...valid, PAYMENT_PROVIDER: 'test', PAYMENTS_TEST_SECRET: 's'.repeat(43) }).PAYMENT_PROVIDER,
+    ).toBe('test');
+    expect(() => parseServerEnv({ ...valid, PAYMENT_PROVIDER: 'paypal' })).toThrow(/PAYMENT_PROVIDER/);
+    expect(() => parseServerEnv({ ...valid, PAYMENTS_TEST_SECRET: 'court' })).toThrow(/PAYMENTS_TEST_SECRET/);
+    expect(() => parseServerEnv({ ...valid, CRON_SECRET: 'court' })).toThrow(/CRON_SECRET/);
+  });
+
   it('ignore une clé Resend vide, refuse une clé mal formée', () => {
     expect(parseServerEnv({ ...valid, RESEND_API_KEY: '', EMAIL_FROM: '' }).RESEND_API_KEY).toBeUndefined();
     expect(() => parseServerEnv({ ...valid, RESEND_API_KEY: 'abc' })).toThrow(/RESEND_API_KEY/);

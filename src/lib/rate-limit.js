@@ -24,6 +24,8 @@ export const RATE_LIMITS = {
   passwordResetEmail: { tokens: 3, window: '1 h' },
   // Premier réglage (hachage du code PIN, coûteux) : quelques envois par minute.
   onboardingUser: { tokens: 5, window: '1 m' },
+  // Dépôts et retraits : chaque envoi appelle le fournisseur de paiement.
+  paymentUser: { tokens: 10, window: '1 m' },
 };
 
 /** @typedef {keyof typeof RATE_LIMITS} RateLimitRule */

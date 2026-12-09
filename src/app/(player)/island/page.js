@@ -4,10 +4,12 @@ import { getBalances } from '@/lib/ledger/balances';
 import { getHouseLevels } from '@/lib/settings';
 import { formatMoney } from '@/lib/money-format';
 import { houseLevel } from '@/lib/rules/house';
-import { milestoneCount, remainingToNext } from '@/lib/rules/milestones';
+import { milestoneCount, nextRecord, remainingToNext } from '@/lib/rules/milestones';
+import { getActiveProvider } from '@/lib/payments/active';
 import { fillTemplate } from '@/lib/email';
 import { getLocale } from '@/i18n/server';
 import { loadTranslations } from '@/i18n/translations';
+import { intlLocales } from '@/i18n/config';
 import { IslandView } from '@/views/island-view';
 
 export async function generateMetadata() {
@@ -17,20 +19,27 @@ export async function generateMetadata() {
 
 export default async function IslandPage() {
   const { session, profile } = await requireProfile();
+  const userId = session.user.id;
   const locale = await getLocale();
-  const [t, balances, levels] = await Promise.all([
+  const [t, balances, levels, island, payments] = await Promise.all([
     loadTranslations(locale),
-    getBalances(prisma, session.user.id, profile.currencyCode),
+    getBalances(prisma, userId, profile.currencyCode),
     getHouseLevels(),
+    prisma.island.findUnique({ where: { userId }, select: { record: true } }),
+    prisma.payment.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+      take: 5,
+      select: { id: true, kind: true, status: true, ledgerAmount: true, createdAt: true },
+    }),
   ]);
   const { currency } = profile;
   const money = (/** @type {bigint} */ amount) => formatMoney(amount, currency, locale);
-
-  // Le record sera enregistré avec l'île (J3). D'ici là, aucun dépôt n'est possible :
-  // le record est égal au solde total.
-  const record = balances.total;
+  const record = nextRecord(island?.record ?? 0n, balances.total);
   const house = houseLevel(milestoneCount(record, currency.bigMilestone), levels);
   const houseNames = /** @type {Record<string, string>} */ (t.island.houseLevels);
+  const provider = getActiveProvider();
+  const dates = new Intl.DateTimeFormat(intlLocales[locale], { dateStyle: 'medium' });
 
   return (
     <IslandView
@@ -38,6 +47,7 @@ export default async function IslandPage() {
       t={t}
       greeting={fillTemplate(t.island.greeting, { name: profile.legalName.split(' ')[0] })}
       balances={{ total: money(balances.total), available: money(balances.available), locked: money(balances.locked) }}
+      record={money(record)}
       nextMilestone={fillTemplate(t.island.nextMilestone, {
         amount: money(remainingToNext(record, balances.total, currency.smallMilestone)),
       })}
@@ -46,6 +56,16 @@ export default async function IslandPage() {
         extraFloors:
           house.extraFloors > 0n ? fillTemplate(t.island.extraFloors, { count: house.extraFloors.toString() }) : null,
       }}
+      paymentsOpen={Boolean(provider)}
+      testMode={provider?.isTest ? t.payments.testMode : null}
+      payments={payments.map((payment) => ({
+        id: payment.id,
+        label: payment.kind === 'DEPOSIT' ? t.island.history.deposit : t.island.history.withdrawal,
+        amount: `${payment.kind === 'DEPOSIT' ? '+' : '−'}${money(payment.ledgerAmount)}`,
+        status: /** @type {Record<string, string>} */ (t.island.history.status)[payment.status],
+        date: dates.format(payment.createdAt),
+        dateTime: payment.createdAt.toISOString(),
+      }))}
     />
   );
 }

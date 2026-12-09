@@ -41,6 +41,7 @@ export default async function PanelLayout({ children }) {
             label={t.admin.panel.nav.label}
             links={[
               { href: '/admin', label: t.admin.panel.nav.dashboard },
+              { href: '/admin/payments', label: t.admin.panel.nav.payments },
               { href: '/admin/countries', label: t.admin.panel.nav.countries },
             ]}
           />

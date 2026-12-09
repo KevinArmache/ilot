@@ -96,13 +96,21 @@
       "dashboard": {
         "metaTitle": "Dashboard",
         "title": "Dashboard",
-        "lead": "The technical foundation is in place. Panel sections will arrive milestone by milestone.",
-        "signedInAs": "Signed in as"
+        "lead": "State of the money and payments. Other sections arrive milestone by milestone.",
+        "signedInAs": "Signed in as",
+        "reconciliation": "Reconciliation",
+        "never": "Never run",
+        "ok": "No difference",
+        "alert": "Difference to check",
+        "toReview": "Payments to check",
+        "see": "See the list",
+        "pending": "Pending payments"
       },
       "nav": {
         "label": "Panel sections",
         "dashboard": "Dashboard",
-        "countries": "Countries"
+        "countries": "Countries",
+        "payments": "Payments"
       },
       "countries": {
         "metaTitle": "Countries",
@@ -114,6 +122,28 @@
         "closed": "Closed",
         "openAction": "Open",
         "closeAction": "Close"
+      },
+      "payments": {
+        "metaTitle": "Payments",
+        "title": "Payments",
+        "lead": "Deposits and withdrawals, newest first. A payment marked \"to check\" is never credited or refunded automatically: compare it with the operator statement before any correction (double approval, coming soon).",
+        "filters": "Filter payments",
+        "all": "All",
+        "review": "To check ({count})",
+        "empty": "No payments.",
+        "toReview": "to check",
+        "deposit": "Deposit",
+        "withdrawal": "Withdrawal",
+        "columns": {
+          "date": "Date",
+          "player": "Player",
+          "kind": "Type",
+          "player_amount": "Player amount",
+          "provider_amount": "Operator amount",
+          "fee": "Fee",
+          "status": "Status",
+          "reference": "Reference"
+        }
       }
     }
   },
@@ -248,6 +278,100 @@
     "deposit": "Deposit",
     "depositSoon": "Mobile money deposits open soon.",
     "sceneSoon": "Your 3D island is coming soon.",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "record": "Record",
+    "withdraw": "Withdraw money",
+    "history": {
+      "title": "Latest activity",
+      "deposit": "Deposit",
+      "withdrawal": "Withdrawal",
+      "status": {
+        "CREATED": "being prepared",
+        "PENDING": "pending",
+        "SUCCEEDED": "successful",
+        "FAILED": "failed",
+        "EXPIRED": "expired",
+        "REVERSED": "reversed"
+      }
+    }
+  },
+  "payments": {
+    "backToIsland": "Back to my island",
+    "testMode": "Test mode: no real money moves. Payments are simulated.",
+    "deposit": {
+      "metaTitle": "Deposit",
+      "title": "Deposit",
+      "lead": "The payment comes from {number}. You then confirm it on your phone.",
+      "amount": "Amount to save",
+      "amountHint": "This is the amount that will reach your island.",
+      "submit": "Continue",
+      "pending": "Sending the request…"
+    },
+    "withdraw": {
+      "metaTitle": "Withdraw",
+      "title": "Withdraw",
+      "lead": "Available: {available}. The money is sent to {number}.",
+      "lockedNote": "Locked money ({locked}) cannot be withdrawn before its date.",
+      "amount": "Amount to receive",
+      "amountHint": "This is the amount sent to your mobile money.",
+      "all": "Withdraw all",
+      "pin": "PIN code",
+      "pinHint": "Your 4-digit code confirms the withdrawal.",
+      "submit": "Withdraw",
+      "pending": "Sending the request…"
+    },
+    "summary": {
+      "title": "Details",
+      "empty": "Enter an amount to see the details.",
+      "pays": "You pay",
+      "credited": "Reaches your island",
+      "debited": "Taken from your balance",
+      "sent": "Sent to your mobile money",
+      "fee": "Îlot fee ({rate})",
+      "operatorFees": "Your mobile money operator may add its own fees: it shows them before you confirm."
+    },
+    "status": {
+      "metaTitle": "Payment status",
+      "depositTitle": "Your deposit",
+      "withdrawalTitle": "Your withdrawal",
+      "deposit": {
+        "CREATED": "Preparing the request…",
+        "PENDING": "Waiting for your confirmation on your phone",
+        "SUCCEEDED": "Deposit successful: your island received the money.",
+        "FAILED": "The deposit did not go through. Nothing was credited.",
+        "EXPIRED": "Time is up. If you confirmed anyway, your deposit will be credited as soon as it is confirmed.",
+        "REVERSED": "This deposit was reversed."
+      },
+      "withdrawal": {
+        "CREATED": "Preparing the request…",
+        "PENDING": "Sending to your mobile money",
+        "SUCCEEDED": "Withdrawal successful: the money was sent.",
+        "FAILED": "The withdrawal did not go through. The amount is back in your balance.",
+        "EXPIRED": "Withdrawal expired.",
+        "REVERSED": "This withdrawal was reversed."
+      },
+      "confirmOnPhone": "A message from your operator is arriving on {number}. Confirm the payment with your mobile money code. This page updates by itself.",
+      "review": "Our team is checking this payment. You have nothing to do.",
+      "number": "Number",
+      "date": "Date",
+      "simulateSuccess": "Simulate: payment confirmed",
+      "simulateFailure": "Simulate: payment declined"
+    },
+    "errors": {
+      "closed": "Deposits and withdrawals are not open yet.",
+      "expiredForm": "This form has expired. Reload the page and try again.",
+      "amount": "Enter a valid amount, for example 10000.",
+      "min": "The minimum amount is {amount}.",
+      "max": "The maximum amount is {amount} per operation.",
+      "insufficient": "Your available balance is not enough for this withdrawal (fees included).",
+      "payoutsUnavailable": "Withdrawals are not available yet.",
+      "unavailable": "The payment service is not responding. Try again in a few minutes.",
+      "tooManyAttempts": "Too many requests. Try again in a minute.",
+      "pin": {
+        "wrong": "Wrong PIN code. {count} attempt(s) left before it locks.",
+        "locked": "Too many wrong codes: withdrawals are locked for 15 minutes.",
+        "missing": "No PIN code is set on this account. Please contact support."
+      }
+    }
   }
 }

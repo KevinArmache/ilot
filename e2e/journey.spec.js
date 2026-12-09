@@ -1,0 +1,70 @@
+import { expect, test } from '@playwright/test';
+
+// Parcours complet d'un joueur, sur la base PGlite de scripts/e2e-database.mjs
+// (`pnpm test:e2e:journey`) : connexion, premier réglage, dépôt, retrait.
+// Fournisseur de paiement de test : la réponse de l'opérateur est simulée.
+
+const PASSWORD = 'mot de passe de test e2e';
+
+test.skip(process.env.E2E_JOURNEY !== '1', 'parcours lancé par pnpm test:e2e:journey');
+
+test('un joueur règle son compte, dépose, puis retire', async ({ page }, testInfo) => {
+  test.setTimeout(120_000);
+  const email = testInfo.project.name === 'mobile' ? 'e2e-mobile@ilot.test' : 'e2e-desktop@ilot.test';
+
+  // Connexion : sans profil, le joueur arrive sur le premier réglage.
+  await page.goto('/sign-in');
+  await page.getByLabel('E-mail').fill(email);
+  await page.getByLabel('Mot de passe').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Se connecter' }).click();
+  await expect(page).toHaveURL(/\/onboarding$/);
+
+  // Premier réglage : la RDC est le seul pays ouvert, elle est déjà choisie.
+  await expect(page.getByLabel('Pays')).toHaveValue('CD');
+  await page.getByLabel('Nom complet').fill('Awa Mbuyi');
+  await page.getByLabel('Numéro mobile money').fill('081 234 5678');
+  await page.getByLabel('Code PIN (4 chiffres)').fill('2580');
+  await page.getByLabel('Confirme le code PIN').fill('2580');
+  await page.getByRole('button', { name: 'Valider' }).click();
+  await expect(page).toHaveURL(/\/island$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Bonjour Awa');
+  await expect(page.getByText('Mode test', { exact: false }).first()).toBeVisible();
+
+  // Dépôt de 10 000 FC, frais ajoutés : 10 200 FC payés.
+  await page.getByRole('link', { name: 'Déposer' }).click();
+  await expect(page).toHaveURL(/\/deposit$/);
+  await page.getByLabel('Montant à épargner').fill('10000');
+  await expect(page.getByText(/10\s200\sFC/)).toBeVisible();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await expect(page).toHaveURL(/\/payments\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole('status').first()).toContainText('En attente de ta validation');
+  await page.getByRole('button', { name: 'Simuler : paiement validé' }).click();
+  await expect(page.getByText('Dépôt réussi', { exact: false })).toBeVisible();
+
+  await page.getByRole('link', { name: 'Retour à mon île' }).first().click();
+  await expect(page).toHaveURL(/\/island$/);
+  await expect(page.getByText(/^10\s000\sFC$/).first()).toBeVisible();
+  await expect(page.getByText(/Plus que\s/)).toContainText('avant ton prochain palier');
+
+  // Retrait de 5 000 FC confirmé par le code PIN : 5 100 FC débités.
+  await page.getByRole('link', { name: 'Retirer de l’argent' }).click();
+  await expect(page).toHaveURL(/\/withdraw$/);
+  await page.getByLabel('Montant à recevoir').fill('5000');
+  await expect(page.getByText(/5\s100\sFC/)).toBeVisible();
+  await page.getByLabel('Code PIN').fill('1111');
+  await page.getByRole('button', { name: 'Retirer', exact: true }).click();
+  await expect(page.locator('form').getByRole('alert')).toContainText('Code PIN incorrect');
+  await page.getByLabel('Code PIN').fill('2580');
+  await page.getByRole('button', { name: 'Retirer', exact: true }).click();
+  await expect(page).toHaveURL(/\/payments\/[0-9a-f-]{36}$/);
+  await page.getByRole('button', { name: 'Simuler : paiement validé' }).click();
+  await expect(page.getByText('Retrait réussi', { exact: false })).toBeVisible();
+
+  await page.getByRole('link', { name: 'Retour à mon île' }).first().click();
+  await expect(page.getByText(/^4\s900\sFC$/).first()).toBeVisible();
+  // Le record ne baisse pas après un retrait.
+  await expect(page.getByText(/^10\s000\sFC$/).first()).toBeVisible();
+
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+});

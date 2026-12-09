@@ -1,0 +1,130 @@
+import { notFound } from 'next/navigation';
+import { requireProfile } from '@/lib/dal';
+import { prisma } from '@/lib/prisma';
+import { formatMoney } from '@/lib/money-format';
+import { getActiveProvider } from '@/lib/payments/active';
+import { simulateTestPaymentAction } from '@/actions/payments';
+import { getLocale } from '@/i18n/server';
+import { loadTranslations } from '@/i18n/translations';
+import { intlLocales } from '@/i18n/config';
+import { Button, buttonClasses } from '@/components/ui/button';
+import { PaymentRefresher } from '@/components/payments/payment-refresher';
+import { PaymentScreen } from '@/views/payment-screen';
+
+export async function generateMetadata() {
+  const t = await loadTranslations(await getLocale());
+  return { title: t.payments.status.metaTitle, robots: { index: false, follow: false } };
+}
+
+const TONES = {
+  CREATED: 'bg-sand/60 text-ink',
+  PENDING: 'bg-sand/60 text-ink',
+  SUCCEEDED: 'bg-palm/10 text-palm',
+  FAILED: 'bg-alert/10 text-alert',
+  EXPIRED: 'bg-line/60 text-mist',
+  REVERSED: 'bg-line/60 text-mist',
+};
+
+/** @param {{ params: Promise<{ id: string }> }} props */
+export default async function PaymentPage({ params }) {
+  const { session, profile } = await requireProfile();
+  const { id } = await params;
+  const payment = /^[0-9a-f-]{36}$/.test(id)
+    ? await prisma.payment.findFirst({ where: { id, userId: session.user.id } })
+    : null;
+  if (!payment) notFound();
+
+  const locale = await getLocale();
+  const t = (await loadTranslations(locale)).payments;
+  const money = (/** @type {bigint} */ amount) => formatMoney(amount, profile.currency, locale);
+  const provider = getActiveProvider();
+  const waiting = payment.status === 'CREATED' || payment.status === 'PENDING';
+  const deposit = payment.kind === 'DEPOSIT';
+  const statusText = /** @type {Record<string, string>} */ (deposit ? t.status.deposit : t.status.withdrawal)[
+    payment.status
+  ];
+  const rate = new Intl.NumberFormat(intlLocales[locale], { style: 'percent', maximumFractionDigits: 2 }).format(
+    payment.feeRateBps / 10_000,
+  );
+
+  /** @type {[string, bigint][]} */
+  const lines = deposit
+    ? [
+        [t.summary.pays, payment.providerAmount],
+        [t.summary.fee.replace('{rate}', rate), payment.fee],
+        [t.summary.credited, payment.ledgerAmount],
+      ]
+    : [
+        [t.summary.debited, payment.ledgerAmount],
+        [t.summary.fee.replace('{rate}', rate), payment.fee],
+        [t.summary.sent, payment.providerAmount],
+      ];
+
+  return (
+    <PaymentScreen
+      title={deposit ? t.status.depositTitle : t.status.withdrawalTitle}
+      backLabel={t.backToIsland}
+      testMode={provider?.isTest && payment.provider === provider.id ? t.testMode : null}
+    >
+      {waiting ? <PaymentRefresher paymentId={payment.id} /> : null}
+      <p
+        role="status"
+        className={`rounded-[var(--radius-field)] px-4 py-3 text-sm font-semibold ${TONES[payment.status]}`}
+      >
+        {statusText}
+      </p>
+      {waiting && deposit ? (
+        <p className="mt-4 text-sm leading-relaxed text-mist">
+          {t.status.confirmOnPhone.replace('{number}', payment.mobileMoneyNumber)}
+        </p>
+      ) : null}
+      {payment.needsReview ? <p className="mt-4 text-sm leading-relaxed text-mist">{t.status.review}</p> : null}
+
+      <dl className="mt-6 space-y-3 rounded-[var(--radius-card)] bg-foam p-5 text-sm">
+        {lines.map(([label, value]) => (
+          <div key={label} className="flex items-baseline justify-between gap-4">
+            <dt className="text-mist">{label}</dt>
+            <dd className="font-semibold text-ink tabular-nums">{money(value)}</dd>
+          </div>
+        ))}
+        <div className="flex items-baseline justify-between gap-4 border-t border-line pt-3">
+          <dt className="text-mist">{t.status.number}</dt>
+          <dd className="text-ink tabular-nums">{payment.mobileMoneyNumber}</dd>
+        </div>
+        <div className="flex items-baseline justify-between gap-4">
+          <dt className="text-mist">{t.status.date}</dt>
+          <dd className="text-ink">
+            <time dateTime={payment.createdAt.toISOString()}>
+              {new Intl.DateTimeFormat(intlLocales[locale], { dateStyle: 'medium', timeStyle: 'short' }).format(
+                payment.createdAt,
+              )}
+            </time>
+          </dd>
+        </div>
+      </dl>
+
+      {provider?.isTest && payment.provider === provider.id && payment.status === 'PENDING' ? (
+        <form action={simulateTestPaymentAction} className="mt-6 grid gap-3 sm:grid-cols-2">
+          <input type="hidden" name="paymentId" value={payment.id} />
+          <button type="submit" name="outcome" value="succeeded" className={buttonClasses({ className: 'w-full' })}>
+            {t.status.simulateSuccess}
+          </button>
+          <button
+            type="submit"
+            name="outcome"
+            value="failed"
+            className={buttonClasses({ variant: 'secondary', className: 'w-full' })}
+          >
+            {t.status.simulateFailure}
+          </button>
+        </form>
+      ) : null}
+
+      {!waiting ? (
+        <Button href="/island" variant="secondary" className="mt-6 w-full">
+          {t.backToIsland}
+        </Button>
+      ) : null}
+    </PaymentScreen>
+  );
+}

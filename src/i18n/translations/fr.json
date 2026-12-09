@@ -96,13 +96,21 @@
       "dashboard": {
         "metaTitle": "Tableau de bord",
         "title": "Tableau de bord",
-        "lead": "Le socle technique est en place. Les rubriques du panel arriveront au fil des jalons.",
-        "signedInAs": "Connecté en tant que"
+        "lead": "État de l’argent et des paiements. Les autres rubriques arrivent au fil des jalons.",
+        "signedInAs": "Connecté en tant que",
+        "reconciliation": "Rapprochement",
+        "never": "Jamais lancé",
+        "ok": "Aucun écart",
+        "alert": "Écart à vérifier",
+        "toReview": "Paiements à vérifier",
+        "see": "Voir la liste",
+        "pending": "Paiements en attente"
       },
       "nav": {
         "label": "Rubriques du panel",
         "dashboard": "Tableau de bord",
-        "countries": "Pays"
+        "countries": "Pays",
+        "payments": "Paiements"
       },
       "countries": {
         "metaTitle": "Pays",
@@ -114,6 +122,28 @@
         "closed": "Fermé",
         "openAction": "Ouvrir",
         "closeAction": "Fermer"
+      },
+      "payments": {
+        "metaTitle": "Paiements",
+        "title": "Paiements",
+        "lead": "Dépôts et retraits, du plus récent au plus ancien. Un paiement « à vérifier » n’est jamais crédité ni rendu automatiquement : comparez avec le relevé de l’opérateur avant toute correction (double validation, à venir).",
+        "filters": "Filtrer les paiements",
+        "all": "Tous",
+        "review": "À vérifier ({count})",
+        "empty": "Aucun paiement.",
+        "toReview": "à vérifier",
+        "deposit": "Dépôt",
+        "withdrawal": "Retrait",
+        "columns": {
+          "date": "Date",
+          "player": "Joueur",
+          "kind": "Type",
+          "player_amount": "Montant joueur",
+          "provider_amount": "Montant opérateur",
+          "fee": "Frais",
+          "status": "Statut",
+          "reference": "Référence"
+        }
       }
     }
   },
@@ -248,6 +278,100 @@
     "deposit": "Déposer",
     "depositSoon": "Les dépôts par mobile money ouvrent bientôt.",
     "sceneSoon": "Ton île en 3D arrive bientôt.",
-    "signOut": "Se déconnecter"
+    "signOut": "Se déconnecter",
+    "record": "Record",
+    "withdraw": "Retirer de l’argent",
+    "history": {
+      "title": "Derniers mouvements",
+      "deposit": "Dépôt",
+      "withdrawal": "Retrait",
+      "status": {
+        "CREATED": "en préparation",
+        "PENDING": "en attente",
+        "SUCCEEDED": "réussi",
+        "FAILED": "échoué",
+        "EXPIRED": "expiré",
+        "REVERSED": "annulé"
+      }
+    }
+  },
+  "payments": {
+    "backToIsland": "Retour à mon île",
+    "testMode": "Mode test : aucun argent réel ne circule. Les paiements sont simulés.",
+    "deposit": {
+      "metaTitle": "Déposer",
+      "title": "Déposer",
+      "lead": "Le paiement part du numéro {number}. Tu le valides ensuite sur ton téléphone.",
+      "amount": "Montant à épargner",
+      "amountHint": "C’est la somme qui arrivera sur ton île.",
+      "submit": "Continuer",
+      "pending": "Envoi de la demande…"
+    },
+    "withdraw": {
+      "metaTitle": "Retirer",
+      "title": "Retirer",
+      "lead": "Disponible : {available}. L’argent est envoyé au numéro {number}.",
+      "lockedNote": "L’argent bloqué ({locked}) ne peut pas être retiré avant sa date.",
+      "amount": "Montant à recevoir",
+      "amountHint": "C’est la somme envoyée sur ton mobile money.",
+      "all": "Tout retirer",
+      "pin": "Code PIN",
+      "pinHint": "Ton code à 4 chiffres confirme le retrait.",
+      "submit": "Retirer",
+      "pending": "Envoi de la demande…"
+    },
+    "summary": {
+      "title": "Détail",
+      "empty": "Saisis un montant pour voir le détail.",
+      "pays": "Tu paies",
+      "credited": "Arrive sur ton île",
+      "debited": "Retiré de ton solde",
+      "sent": "Envoyé sur ton mobile money",
+      "fee": "Frais Îlot ({rate})",
+      "operatorFees": "Les frais de ton opérateur mobile money peuvent s’y ajouter : il les affiche avant ta validation."
+    },
+    "status": {
+      "metaTitle": "Suivi du paiement",
+      "depositTitle": "Ton dépôt",
+      "withdrawalTitle": "Ton retrait",
+      "deposit": {
+        "CREATED": "Demande en préparation…",
+        "PENDING": "En attente de ta validation sur le téléphone",
+        "SUCCEEDED": "Dépôt réussi : ton île a reçu l’argent.",
+        "FAILED": "Le dépôt n’a pas abouti. Aucun montant n’a été crédité.",
+        "EXPIRED": "Le délai est dépassé. Si tu as validé quand même, ton dépôt sera crédité dès la confirmation.",
+        "REVERSED": "Ce dépôt a été annulé."
+      },
+      "withdrawal": {
+        "CREATED": "Demande en préparation…",
+        "PENDING": "Envoi en cours vers ton mobile money",
+        "SUCCEEDED": "Retrait réussi : l’argent a été envoyé.",
+        "FAILED": "Le retrait n’a pas abouti. Le montant est revenu sur ton solde.",
+        "EXPIRED": "Retrait expiré.",
+        "REVERSED": "Ce retrait a été annulé."
+      },
+      "confirmOnPhone": "Un message de ton opérateur arrive sur le {number}. Valide le paiement avec ton code mobile money. Cette page se met à jour toute seule.",
+      "review": "Notre équipe vérifie ce paiement. Tu n’as rien à faire.",
+      "number": "Numéro",
+      "date": "Date",
+      "simulateSuccess": "Simuler : paiement validé",
+      "simulateFailure": "Simuler : paiement refusé"
+    },
+    "errors": {
+      "closed": "Les dépôts et les retraits ne sont pas encore ouverts.",
+      "expiredForm": "Le formulaire a expiré. Recharge la page et recommence.",
+      "amount": "Saisis un montant valable, par exemple 10 000.",
+      "min": "Le montant minimum est de {amount}.",
+      "max": "Le montant maximum est de {amount} par opération.",
+      "insufficient": "Ton solde disponible ne suffit pas pour ce retrait (frais compris).",
+      "payoutsUnavailable": "Les retraits ne sont pas encore possibles.",
+      "unavailable": "Le service de paiement ne répond pas. Réessaie dans quelques minutes.",
+      "tooManyAttempts": "Trop de demandes. Réessaie dans une minute.",
+      "pin": {
+        "wrong": "Code PIN incorrect. Encore {count} essai(s) avant le blocage.",
+        "locked": "Trop de codes faux : les retraits sont bloqués pendant 15 minutes.",
+        "missing": "Aucun code PIN enregistré sur ce compte. Contacte l’assistance."
+      }
+    }
   }
 }
