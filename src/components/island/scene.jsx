@@ -8,6 +8,7 @@ import { cellKey } from '@/lib/island/placement';
 import { houseModel, itemModel, vaultModel } from './geometry';
 import { clock, getMaterials, night, waterMaterial } from './materials';
 import { foamGeometry, terrainGeometry } from './terrain-mesh';
+import { Living, partying } from './living';
 import { saveQuality, useIslandStore } from './store';
 
 // Scène 3D de l'île (section 7) : caméra orthographique isométrique, terrain procédural, eau
@@ -22,6 +23,7 @@ import { saveQuality, useIslandStore } from './store';
  *   house: { level: string, extraFloors: number },
  *   hasVault: boolean,
  *   items: SceneItem[],
+ *   roaming: { id: string, kind: string }[],
  * }} SceneIsland
  */
 
@@ -418,7 +420,8 @@ function Items({ items }) {
     /** @type {Map<string, SceneItem[]>} */
     const byKind = new Map();
     for (const item of items) {
-      if (item.id === movingId) continue;
+      // Le manguier bouge (feuillage, mangues) : dessiné à part, avec les objets vivants.
+      if (item.id === movingId || item.kind === 'mango') continue;
       byKind.set(item.kind, [...(byKind.get(item.kind) ?? []), item]);
     }
     return [...byKind.entries()];
@@ -498,6 +501,17 @@ function Placement({ island, items }) {
 }
 
 /**
+ * Objets vivants (section 5.3) ; celui qu'on déplace n'est dessiné qu'en aperçu.
+ *
+ * @param {{ island: import('@/lib/island/terrain').Island, items: SceneItem[], roaming: { id: string, kind: string }[], roofHeight: number }} props
+ */
+function SceneLiving({ island, items, roaming, roofHeight }) {
+  const placing = useIslandStore((state) => state.placing);
+  const movingId = placing?.mode === 'move' ? placing.itemId : null;
+  return <Living island={island} items={items} roaming={roaming} roofHeight={roofHeight} movingId={movingId} />;
+}
+
+/**
  * Qualité haute trop lourde pour ce téléphone (moins de 24 images/s) : passage en légère.
  */
 function FrameWatch() {
@@ -505,6 +519,11 @@ function FrameWatch() {
   useFrame((_, delta) => {
     const sample = samples.current;
     if (sample.checked) return;
+    // Pendant la fête (pièces, feux d'artifice), la mesure reprend de zéro ensuite.
+    if (useIslandStore.getState().partyPending || partying()) {
+      Object.assign(sample, { warmup: 0, time: 0, frames: 0 });
+      return;
+    }
     // Les premières images (compilation des shaders) ne comptent pas.
     if (sample.warmup < 1.5) {
       sample.warmup += delta;
@@ -566,6 +585,7 @@ function SceneCanvas({ island, quality }) {
       <House parts={house} />
       {island.hasVault ? <Vault /> : null}
       <Items items={island.items} />
+      <SceneLiving island={shape} items={island.items} roaming={island.roaming} roofHeight={house.height} />
       <Selection items={island.items} />
       <Placement island={shape} items={island.items} />
       {high ? <FrameWatch /> : null}

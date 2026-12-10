@@ -30,6 +30,8 @@ export const RATE_LIMITS = {
   vaultUser: { tokens: 10, window: '1 m' },
   // Placer et déplacer les éléments de l'île.
   islandUser: { tokens: 60, window: '1 m' },
+  // Achats dans la boutique (code PIN demandé).
+  shopUser: { tokens: 10, window: '1 m' },
   // Abonnement aux notifications d'un appareil.
   pushUser: { tokens: 10, window: '1 m' },
   // Mesure des portes de la PWA (visiteurs anonymes).

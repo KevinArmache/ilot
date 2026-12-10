@@ -2,7 +2,7 @@ import { expect as baseExpect, test } from '@playwright/test';
 
 // Parcours complet d'un joueur, sur la base PGlite de scripts/e2e-database.mjs
 // (`pnpm test:e2e:journey`) : connexion, premier réglage, île 3D, dépôt, pose d'un élément,
-// retrait, coffre-fort.
+// retrait, coffre-fort ; puis la boutique (déblocage par le record, achat, pose).
 // Fournisseur de paiement de test : la réponse de l'opérateur est simulée.
 
 const PASSWORD = 'mot de passe de test e2e';
@@ -32,22 +32,7 @@ test('un joueur règle son compte, dépose, retire, puis bloque', async ({ page 
   };
   page.on('response', countTransfer);
 
-  // Connexion : sans profil, le joueur arrive sur le premier réglage.
-  await page.goto('/sign-in');
-  await page.getByLabel('E-mail').fill(email);
-  await page.getByLabel('Mot de passe').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Se connecter' }).click();
-  await expect(page).toHaveURL(/\/onboarding$/);
-
-  // Premier réglage : la RDC est le seul pays ouvert, elle est déjà choisie.
-  await expect(page.getByLabel('Pays')).toHaveValue('CD');
-  await page.getByLabel('Nom complet').fill('Awa Mbuyi');
-  await page.getByLabel('Numéro mobile money').fill('081 234 5678');
-  await page.getByLabel('Code PIN (4 chiffres)').fill('2580');
-  await page.getByLabel('Confirme le code PIN').fill('2580');
-  await page.getByRole('button', { name: 'Valider' }).click();
-  await expect(page).toHaveURL(/\/island$/);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Bonjour Awa');
+  await signUpPlayer(page, email);
   await expect(page.getByText('Mode test', { exact: false }).first()).toBeVisible();
 
   // L'île : la scène 3D, ou son message de repli si le navigateur de test n'a pas WebGL.
@@ -59,18 +44,7 @@ test('un joueur règle son compte, dépose, retire, puis bloque', async ({ page 
   expect(downloaded).toBeLessThan(FIRST_VIEW_BUDGET);
 
   // Dépôt de 10 000 FC, frais ajoutés : 10 200 FC payés.
-  await page.getByRole('link', { name: 'Déposer' }).click();
-  await expect(page).toHaveURL(/\/deposit$/);
-  await page.getByLabel('Montant à épargner').fill('10000');
-  await expect(page.getByText(/10\s200\sFC/)).toBeVisible();
-  await page.getByRole('button', { name: 'Continuer' }).click();
-  await expect(page).toHaveURL(/\/payments\/[0-9a-f-]{36}$/);
-  await expect(page.getByRole('status').first()).toContainText('En attente de ta validation');
-  await page.getByRole('button', { name: 'Simuler : paiement validé' }).click();
-  await expect(page.getByText('Dépôt réussi', { exact: false })).toBeVisible();
-
-  await page.getByRole('link', { name: 'Retour à mon île' }).first().click();
-  await expect(page).toHaveURL(/\/island$/);
+  await deposit(page, '10000', /10\s200\sFC/);
   await expect(page.getByText(/^10\s000\sFC$/).first()).toBeVisible();
   await expect(page.getByText(/Plus que\s/)).toContainText('avant ton prochain palier');
 
@@ -140,6 +114,95 @@ test('un joueur règle son compte, dépose, retire, puis bloque', async ({ page 
   await expect(page.getByRole('status')).toContainText('Demande annulée');
   await expect(page.getByRole('button', { name: 'Demander le déblocage' })).toBeVisible();
 });
+
+test('un joueur débloque un objet de la boutique, l’achète et le pose', async ({ page }, testInfo) => {
+  test.setTimeout(240_000);
+  const email = testInfo.project.name === 'mobile' ? 'e2e-shop-mobile@ilot.test' : 'e2e-shop-desktop@ilot.test';
+  await signUpPlayer(page, email);
+
+  // Dépôt de 60 000 FC : le record passe le palier du manguier (dès 50 000 FC).
+  await deposit(page, '60000', /61\s200\sFC/);
+  await expect(page.getByText(/^60\s000\sFC$/).first()).toBeVisible();
+
+  await page.getByRole('button', { name: 'Boutique' }).click();
+  const shop = page.getByRole('region', { name: 'Boutique' });
+  await expect(shop).toContainText(/Disponible : 60\s000\sFC/);
+  // Le chien attend un record de 100 000 FC : pas encore à vendre.
+  await expect(shop.getByText(/^Dès 100\s000\sFC$/)).toBeVisible();
+  await expect(shop.getByRole('button', { name: /Petit chien/ })).toHaveCount(0);
+  await expectNoOverflow(page);
+
+  // Achat confirmé par le code PIN : le prix quitte le disponible, le record ne bouge pas.
+  await shop.getByRole('button', { name: 'Acheter : Manguier' }).click();
+  await expect(shop.getByRole('heading', { name: 'Acheter Manguier ?' })).toBeVisible();
+  await expect(shop).toContainText(/Il te restera 59\s500\sFC/);
+  await shop.getByLabel('Code PIN').fill('1111');
+  await shop.getByRole('button', { name: 'Confirmer l’achat' }).click();
+  await expect(shop.getByRole('alert')).toContainText('Code PIN incorrect');
+  await shop.getByLabel('Code PIN').fill('2580');
+  await shop.getByRole('button', { name: 'Confirmer l’achat' }).click();
+
+  // Le manguier se pose aussitôt, sur une case choisie pour le joueur.
+  await expect(page.getByText(/^Manguier ·/)).toBeVisible();
+  await page.getByRole('button', { name: 'Choisir la case pour moi' }).click();
+  await page.getByRole('button', { name: 'Poser ici' }).click();
+  await expect(page.getByText(/^Manguier ·/)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Poser mes achats/ })).toHaveCount(0);
+  await expect(page.getByText(/^59\s500\sFC$/).first()).toBeVisible();
+  await expect(page.getByText(/^60\s000\sFC$/).first()).toBeVisible();
+
+  await page.getByRole('button', { name: 'Boutique' }).click();
+  await expect(shop).toContainText('Tu en as 1');
+  await expect(shop).toContainText(/Disponible : 59\s500\sFC/);
+  await expectNoOverflow(page);
+});
+
+/**
+ * Connexion d'un joueur de test, puis premier réglage : il arrive sur son île.
+ *
+ * @param {import('@playwright/test').Page} page
+ * @param {string} email
+ */
+async function signUpPlayer(page, email) {
+  // Connexion : sans profil, le joueur arrive sur le premier réglage.
+  await page.goto('/sign-in');
+  await page.getByLabel('E-mail').fill(email);
+  await page.getByLabel('Mot de passe').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Se connecter' }).click();
+  await expect(page).toHaveURL(/\/onboarding$/);
+
+  // Premier réglage : la RDC est le seul pays ouvert, elle est déjà choisie.
+  await expect(page.getByLabel('Pays')).toHaveValue('CD');
+  await page.getByLabel('Nom complet').fill('Awa Mbuyi');
+  await page.getByLabel('Numéro mobile money').fill('081 234 5678');
+  await page.getByLabel('Code PIN (4 chiffres)').fill('2580');
+  await page.getByLabel('Confirme le code PIN').fill('2580');
+  await page.getByRole('button', { name: 'Valider' }).click();
+  await expect(page).toHaveURL(/\/island$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Bonjour Awa');
+}
+
+/**
+ * Dépôt validé chez le fournisseur de test (frais ajoutés), puis retour sur l'île.
+ *
+ * @param {import('@playwright/test').Page} page
+ * @param {string} amount
+ * @param {RegExp} paid montant payé, frais compris
+ */
+async function deposit(page, amount, paid) {
+  await page.getByRole('link', { name: 'Déposer' }).click();
+  await expect(page).toHaveURL(/\/deposit$/);
+  await page.getByLabel('Montant à épargner').fill(amount);
+  await expect(page.getByText(paid)).toBeVisible();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await expect(page).toHaveURL(/\/payments\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole('status').first()).toContainText('En attente de ta validation');
+  await page.getByRole('button', { name: 'Simuler : paiement validé' }).click();
+  await expect(page.getByText('Dépôt réussi', { exact: false })).toBeVisible();
+
+  await page.getByRole('link', { name: 'Retour à mon île' }).first().click();
+  await expect(page).toHaveURL(/\/island$/);
+}
 
 // Next.js garde les écrans déjà visités, cachés, dans la page : on vise le champ affiché.
 /** @param {import('@playwright/test').Locator} locator */

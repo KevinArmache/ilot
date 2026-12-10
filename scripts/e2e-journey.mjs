@@ -1,5 +1,7 @@
 // Lance la base PGlite des parcours, puis Playwright sur un build de production branché
 // dessus (port 3100, pour ne jamais réutiliser un serveur de développement relié à Neon).
+// Un parcours à la fois : la base PGlite n'a qu'une connexion, plusieurs parcours en même
+// temps font attendre chaque page plus que le délai des tests.
 import { spawn } from 'node:child_process';
 
 const DB_PORT = 5433;
@@ -21,7 +23,7 @@ await new Promise((resolve, reject) => {
 
 const playwright = spawn(
   process.execPath,
-  ['node_modules/@playwright/test/cli.js', 'test', 'e2e/journey.spec.js', ...process.argv.slice(2)],
+  ['node_modules/@playwright/test/cli.js', 'test', 'e2e/journey.spec.js', '--workers=1', ...process.argv.slice(2)],
   {
     env: {
       ...process.env,

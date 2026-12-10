@@ -3,13 +3,15 @@
 import { create } from 'zustand';
 
 // État de la scène 3D uniquement (section 11.6) : caméra, sélection, placement en cours,
-// qualité graphique. Jamais de montant, de record, de droit ni d'inventaire : ces données
+// panneau ouvert, fête après un dépôt, qualité graphique. Jamais de montant, de record, de droit ni d'inventaire : ces données
 // viennent du serveur en props et ne passent pas par ce store.
 
 /**
  * @typedef {'high' | 'light'} Quality
- * @typedef {{ mode: 'place', kind: string } | { mode: 'move', itemId: string, kind: string }} Placing
- * @typedef {'house' | 'vault' | null} Panel
+ * @typedef {{ mode: 'place', kind: string }
+ *   | { mode: 'move', itemId: string, kind: string }
+ *   | { mode: 'shop', purchaseId: string, kind: string }} Placing
+ * @typedef {'house' | 'vault' | 'shop' | null} Panel
  *
  * @typedef {object} IslandSceneState
  * @property {number} turns quarts de tour de la caméra
@@ -22,6 +24,8 @@ import { create } from 'zustand';
  * @property {number} rotation sens de l'élément en cours de placement (0 à 3)
  * @property {Quality | null} quality null tant que l’appareil n’est pas connu (pas de scène)
  * @property {boolean} unsupported pas de WebGL : un message remplace la scène
+ * @property {boolean} partyPending fête demandée, lancée à la première image de la scène
+ * @property {number} partyAt début de la fête (Date.now()), 0 sans fête
  * @property {(turns: number) => void} turn
  * @property {(target: { x: number, z: number }, zoom?: number) => void} moveCamera
  * @property {(id: string | null) => void} select
@@ -32,6 +36,8 @@ import { create } from 'zustand';
  * @property {() => void} stopPlacing
  * @property {(quality: Quality) => void} setQuality
  * @property {() => void} markUnsupported
+ * @property {() => void} requestParty
+ * @property {() => void} startParty
  */
 
 export const useIslandStore = create(
@@ -47,6 +53,8 @@ export const useIslandStore = create(
     rotation: 0,
     quality: null,
     unsupported: false,
+    partyPending: false,
+    partyAt: 0,
     turn: (turns) => set((state) => ({ turns: state.turns + turns })),
     moveCamera: (target, zoom) => set((state) => ({ target, zoom: zoom ?? state.zoom })),
     select: (id) => set({ selectedId: id, panel: null }),
@@ -58,6 +66,8 @@ export const useIslandStore = create(
     stopPlacing: () => set({ placing: null, cell: null, rotation: 0 }),
     setQuality: (quality) => set({ quality }),
     markUnsupported: () => set({ unsupported: true, quality: null }),
+    requestParty: () => set({ partyPending: true }),
+    startParty: () => set({ partyPending: false, partyAt: Date.now() }),
   }),
 );
 

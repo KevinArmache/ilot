@@ -1,12 +1,13 @@
 import Link from 'next/link';
 import { signOutAction } from '@/actions/account';
 import { IslandGame } from '@/components/island/island-game';
+import { ShopButton } from '@/components/shop/shop-button';
 import { LanguageSwitcher } from '@/components/site/language-switcher';
 import { Button, buttonClasses } from '@/components/ui/button';
 
 /**
  * Écran principal (section 6.3) : l'île en 3D occupe tout l'écran ; en surimpression, le solde,
- * le prochain palier, les boutons Déposer et Bloquer, le lien Retirer, l'aide et le menu.
+ * le prochain palier, les boutons Déposer et Bloquer, le lien Retirer, la boutique, l'aide et le menu.
  *
  * @param {{
  *   locale: import('@/i18n/config').Locale,
@@ -24,7 +25,14 @@ import { Button, buttonClasses } from '@/components/ui/button';
  *     island: import('@/components/island/scene').SceneIsland,
  *     toPlace: number,
  *     freeKinds: string[],
+ *     shopToPlace: { purchaseId: string, kind: string }[],
+ *     celebrateKey: string | null,
  *   },
+ *   shop: {
+ *     entries: import('@/components/shop/shop-panel').ShopPanelEntry[],
+ *     available: string,
+ *     copy: import('@/components/shop/shop-panel').ShopPanelCopy,
+ *   } | null,
  * }} props
  */
 export function IslandView({
@@ -40,6 +48,7 @@ export function IslandView({
   testMode,
   payments,
   scene,
+  shop,
 }) {
   const { island } = t;
   const card =
@@ -53,6 +62,9 @@ export function IslandView({
         island={scene.island}
         toPlace={scene.toPlace}
         freeKinds={scene.freeKinds}
+        shopToPlace={scene.shopToPlace}
+        shop={shop}
+        celebrateKey={scene.celebrateKey}
         copy={/** @type {import('@/components/island/island-game').SceneCopy} */ (island.scene)}
         panels={{
           house: (
@@ -178,6 +190,7 @@ export function IslandView({
             <span>{island.vault.title}</span>
             {vault.locked ? <span className="tabular-nums">{vault.locked}</span> : null}
           </Link>
+          {shop ? <ShopButton label={t.shop.open} className={`pointer-events-auto ${pill}`} /> : null}
           {vault.emergency ? <p className={`pointer-events-auto ${pill} text-alert`}>{vault.emergency}</p> : null}
           {testMode ? <p className={`pointer-events-auto ${pill} bg-sand/90 text-ink`}>{testMode}</p> : null}
         </div>

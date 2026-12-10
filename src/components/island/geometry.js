@@ -29,7 +29,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
  * @param {string} color
  * @param {Placement} [placement]
  */
-function piece(geometry, color, { position = [0, 0, 0], rotation = [0, 0, 0], scale = [1, 1, 1] } = {}) {
+export function piece(geometry, color, { position = [0, 0, 0], rotation = [0, 0, 0], scale = [1, 1, 1] } = {}) {
   const shape = geometry.index ? geometry.toNonIndexed() : geometry;
   if (shape !== geometry) geometry.dispose();
   if (shape.getAttribute('uv')) shape.deleteAttribute('uv');
@@ -49,7 +49,7 @@ function piece(geometry, color, { position = [0, 0, 0], rotation = [0, 0, 0], sc
 }
 
 /** @param {import('three').BufferGeometry[]} pieces */
-function merge(pieces) {
+export function merge(pieces) {
   const merged = mergeGeometries(pieces);
   for (const part of pieces) part.dispose();
   merged.computeBoundingSphere();
@@ -57,7 +57,7 @@ function merge(pieces) {
 }
 
 /** @param {number} width @param {number} height @param {number} depth */
-const box = (width, height, depth) => new BoxGeometry(width, height, depth);
+export const box = (width, height, depth) => new BoxGeometry(width, height, depth);
 
 // ---------------------------------------------------------------------------------------------
 // Éléments des petits paliers
@@ -233,6 +233,18 @@ function flowers() {
 
 const ITEM_BUILDERS = { palm, tree, bush, cottage, lamp, pirogue, pontoon, path, flowers };
 
+/** @type {Record<string, () => ModelParts>} */
+const extraBuilders = {};
+
+/**
+ * Modèles ajoutés par d'autres modules (objets de la boutique, living-models.js).
+ *
+ * @param {Record<string, () => ModelParts>} builders
+ */
+export function registerItemModels(builders) {
+  Object.assign(extraBuilders, builders);
+}
+
 /** @type {Map<string, ModelParts>} */
 const itemCache = new Map();
 
@@ -245,7 +257,7 @@ const itemCache = new Map();
 export function itemModel(kind) {
   let model = itemCache.get(kind);
   if (!model) {
-    const build = ITEM_BUILDERS[/** @type {keyof typeof ITEM_BUILDERS} */ (kind)] ?? bush;
+    const build = ITEM_BUILDERS[/** @type {keyof typeof ITEM_BUILDERS} */ (kind)] ?? extraBuilders[kind] ?? bush;
     model = build();
     itemCache.set(kind, model);
   }

@@ -40,6 +40,7 @@ model User {
   emergencyUnlocks  EmergencyUnlockRequest[]
   pushSubscriptions PushSubscription[]
   notifications     Notification[]
+  purchases         Purchase[]
 
   @@unique([email])
   @@map("user")
@@ -186,6 +187,7 @@ model LedgerJournal {
   vaultLock       VaultLock?              @relation("VaultLockStart")
   vaultRelease    VaultLock?              @relation("VaultLockRelease")
   emergencyUnlock EmergencyUnlockRequest? @relation("EmergencyUnlockJournal")
+  purchase        Purchase?               @relation("PurchaseJournal")
 
   @@index([createdAt])
   @@map("ledgerJournal")
@@ -244,6 +246,7 @@ model Currency {
   profiles       PlayerProfile[]
   islands        Island[]
   vaultLocks     VaultLock[]
+  shopPrices     ShopItemPrice[]
 
   @@map("currency")
 }
@@ -332,45 +335,126 @@ model AuditLog {
 /// Île du joueur : sa graine fixe (forme procédurale) et son record d'épargne, qui ne baisse
 /// jamais (garde-fou dans la base). Les paliers se calculent sur le record.
 model Island {
-  userId       String   @id
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  userId       String       @id
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Restrict)
   /// Monnaie du record : celle du compte
-  currencyCode String   @db.Char(3)
-  currency     Currency @relation(fields: [currencyCode], references: [code], onDelete: Restrict, onUpdate: Restrict)
+  currencyCode String       @db.Char(3)
+  currency     Currency     @relation(fields: [currencyCode], references: [code], onDelete: Restrict, onUpdate: Restrict)
   seed         Int
   /// max(record, disponible + bloqué), mis à jour à chaque dépôt réussi
-  record       BigInt   @default(0)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  record       BigInt       @default(0)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
   items        PlacedItem[]
 
   @@map("island")
 }
 
-/// Origine d'un élément posé : petit palier (gratuit) ou boutique (J7).
+/// Origine d'un élément posé : petit palier (gratuit) ou achat dans la boutique.
 enum PlacedItemSource {
   MILESTONE
   SHOP
 }
 
 /// Élément posé sur l'île (section 3.3). Il garde sa case quand l'île grandit ; une case ne
-/// porte qu'un élément. Nombre d'éléments gratuits limité par la base (migration *_island_items).
+/// porte qu'un élément. Nombre d'éléments gratuits limité par la base (migration *_island_items) ;
+/// un objet de la boutique se pose une seule fois, avec son achat (migration *_shop).
 model PlacedItem {
-  id        String           @id
-  userId    String
-  island    Island           @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: Restrict)
-  kind      String
-  source    PlacedItemSource @default(MILESTONE)
-  x         Int
-  z         Int
+  id         String           @id
+  userId     String
+  island     Island           @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: Restrict)
+  kind       String
+  source     PlacedItemSource @default(MILESTONE)
+  /// Achat d'origine (objets de la boutique seulement)
+  purchaseId String?          @unique
+  purchase   Purchase?        @relation(fields: [purchaseId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  x          Int
+  z          Int
   /// Quart de tour : 0 à 3
-  rotation  Int              @default(0) @db.SmallInt
-  createdAt DateTime         @default(now())
-  updatedAt DateTime         @updatedAt
+  rotation   Int              @default(0) @db.SmallInt
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
 
   @@unique([userId, x, z])
   @@index([userId, source])
   @@map("placedItem")
+}
+
+// --- Boutique (J7) -------------------------------------------------------------------------
+
+/// Où vit un objet de la boutique : sur une case de l'herbe, ou tout autour de l'île
+/// (oiseaux, voilier), sans case à choisir.
+enum ShopPlacement {
+  CELL
+  ROAMING
+}
+
+/// Objet vivant de la boutique (section 5). Catalogue géré dans le panel : un objet s'ajoute
+/// sans redéployer, avec l'un des modèles et comportements dessinés par l'application.
+model ShopItem {
+  id            String          @id
+  /// Modèle et comportement dessinés par l'application : mango, dog, fountain, birds…
+  kind          String
+  /// Nom par langue : { "fr": "Manguier", "en": "Mango tree" }
+  name          Json
+  /// Description par langue
+  description   Json
+  placement     ShopPlacement   @default(CELL)
+  /// Exemplaires au plus par joueur (null : seule la place sur l'île limite)
+  maxPerPlayer  Int?
+  /// Pays où l'objet est vendu (ISO 3166-1 alpha-2) ; vide : tous les pays
+  countries     String[]        @default([])
+  /// Mise en vente
+  availableFrom DateTime        @default(now())
+  /// Retrait de la vente : les objets déjà achetés restent sur les îles
+  retiredAt     DateTime?
+  sortOrder     Int             @default(0)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  prices        ShopItemPrice[]
+  purchases     Purchase[]
+
+  @@map("shopItem")
+}
+
+/// Seuil de déblocage (record à atteindre) et prix d'un objet dans une monnaie, en plus petite
+/// unité. Sans prix dans sa monnaie, un joueur ne voit pas l'objet.
+model ShopItemPrice {
+  shopItemId   String
+  shopItem     ShopItem @relation(fields: [shopItemId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  currencyCode String   @db.Char(3)
+  currency     Currency @relation(fields: [currencyCode], references: [code], onDelete: Restrict, onUpdate: Restrict)
+  unlockAt     BigInt
+  price        BigInt
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@id([shopItemId, currencyCode])
+  @@map("shopItemPrice")
+}
+
+/// Achat d'un objet, payé avec le disponible (écriture user_available → shop_revenue). Jamais
+/// modifié ni effacé ; prix, modèle et emplacement gardés tels qu'au moment de l'achat.
+model Purchase {
+  id             String        @id
+  userId         String
+  user           User          @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  shopItemId     String
+  shopItem       ShopItem      @relation(fields: [shopItemId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  kind           String
+  placement      ShopPlacement
+  currencyCode   String        @db.Char(3)
+  price          BigInt
+  /// Clé du formulaire : un double appui n'achète qu'une fois
+  idempotencyKey String        @unique
+  journalId      String        @unique
+  journal        LedgerJournal @relation("PurchaseJournal", fields: [journalId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdAt      DateTime      @default(now())
+  placedItem     PlacedItem?
+
+  @@index([userId, createdAt])
+  @@index([shopItemId])
+  @@map("purchase")
 }
 
 enum PaymentKind {

@@ -188,6 +188,27 @@ Règles qui en découlent :
 - **À tester sur un vrai téléphone d'entrée de gamme** : objectif 30 images/s. Les navigateurs
   de test dessinent sans carte graphique.
 
+## Boutique
+
+- **Catalogue** (tables `shop_item` et `shop_item_price`, migration `shop`) : six objets
+  vivants (manguier, petit chien, fontaine, oiseaux, voilier, feux d'artifice), avec par monnaie
+  un seuil de déblocage (le record) et un prix. Un objet peut être réservé à certains pays,
+  limité par joueur, mis en vente ou retiré à une date.
+- **Achat** (`src/lib/shop/service.js`, action `buyItemAction`) : confirmé par le code PIN,
+  payé avec le disponible uniquement (écriture `user_available → shop_revenue`). Le record ne
+  bouge pas. Même clé de formulaire, même achat : un double appui n'achète jamais deux fois.
+  Un objet qui se pose sur une case est refusé quand l'île n'a plus de case libre.
+- **Garde-fous en base** : à l'insertion d'un achat, la base vérifie à nouveau la sorte, la mise
+  en vente, le pays, le prix affiché, le seuil, la limite par joueur et l'écriture comptable
+  (exactement le prix, pris au disponible du joueur). Un achat ne se modifie ni ne s'efface.
+  Un objet acheté se pose une seule fois ; un élément gratuit n'est jamais relié à un achat.
+- **Objets vivants** (`src/components/island/living.jsx`) : le manguier fait pousser puis tomber
+  ses mangues, le chien se promène, joue et dort la nuit, l'eau de la fontaine coule, les oiseaux
+  se posent sur les arbres et le toit, le voilier fait le tour de l'île, les feux d'artifice
+  partent le soir. Oiseaux et voilier n'occupent pas de case (trois au plus par joueur).
+- **Fête** : au retour sur l'île après un dépôt réussi (moins d'un jour, une fois par appareil),
+  des pièces tombent, le chien saute, les oiseaux s'envolent et les feux d'artifice partent.
+
 ## Ajouter une migration
 
 1. Modifier `prisma/schema.prisma`.

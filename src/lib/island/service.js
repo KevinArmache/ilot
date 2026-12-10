@@ -17,7 +17,7 @@ import { createIsland } from './terrain.js';
 /** Taille d'île maximale dessinée (au-delà, l'île ne grandit plus à l'écran). */
 const MAX_DRAWN_BIG_MILESTONES = 100_000;
 
-/** @typedef {'no_island' | 'unknown_kind' | 'nothing_to_place' | 'not_buildable' | 'occupied' | 'not_found'} IslandErrorCode */
+/** @typedef {'no_island' | 'unknown_kind' | 'nothing_to_place' | 'not_buildable' | 'occupied' | 'not_found' | 'already_placed'} IslandErrorCode */
 
 export class IslandError extends Error {
   /** @param {IslandErrorCode} code */
@@ -43,10 +43,10 @@ export function drawnBigCount(record, bigMilestone) {
  * @param {Tx} tx
  * @param {string} userId
  */
-async function lockIsland(tx, userId) {
-  /** @type {{ seed: number, record: bigint, smallMilestone: bigint, bigMilestone: bigint }[]} */
+export async function lockIsland(tx, userId) {
+  /** @type {{ seed: number, record: bigint, currencyCode: string, smallMilestone: bigint, bigMilestone: bigint }[]} */
   const rows = await tx.$queryRaw`
-    SELECT i."seed", i."record", c."smallMilestone", c."bigMilestone"
+    SELECT i."seed", i."record", i."currencyCode", c."smallMilestone", c."bigMilestone"
     FROM "island" i JOIN "currency" c ON c."code" = i."currencyCode"
     WHERE i."userId" = ${userId}
     FOR UPDATE OF i`;
@@ -90,6 +90,44 @@ export async function placeItem({ userId, kind, x, z, rotation = 0 }, { db = pri
 }
 
 /**
+ * Pose un objet acheté dans la boutique (une seule fois ; ensuite, il se déplace gratuitement).
+ *
+ * @param {{ userId: string, purchaseId: string, x: number, z: number, rotation?: number }} input
+ * @param {{ db?: Db }} [options]
+ */
+export async function placeShopItem({ userId, purchaseId, x, z, rotation = 0 }, { db = prisma } = {}) {
+  return inTransaction(db, async (tx) => {
+    const island = await lockIsland(tx, userId);
+    const purchase = await tx.purchase.findFirst({
+      where: { id: purchaseId, userId, placement: 'CELL' },
+      select: { kind: true, placedItem: { select: { id: true } } },
+    });
+    if (!purchase) throw new IslandError('not_found');
+    if (purchase.placedItem) throw new IslandError('already_placed');
+
+    const placed = await tx.placedItem.findMany({ where: { userId }, select: { x: true, z: true } });
+    const shape = createIsland(island.seed, drawnBigCount(island.record, island.bigMilestone));
+    const occupied = new Set(placed.map((item) => cellKey(item.x, item.z)));
+    const refused = checkPlacement({ island: shape, x, z, occupied });
+    if (refused) throw new IslandError(refused);
+
+    return tx.placedItem.create({
+      data: {
+        id: randomUUID(),
+        userId,
+        kind: purchase.kind,
+        source: 'SHOP',
+        purchaseId,
+        x,
+        z,
+        rotation: normalizeRotation(rotation),
+      },
+      select: { id: true, kind: true, x: true, z: true, rotation: true },
+    });
+  });
+}
+
+/**
  * Déplace (ou tourne) un élément déjà posé.
  *
  * @param {{ userId: string, itemId: string, x: number, z: number, rotation?: number }} input
@@ -116,7 +154,8 @@ export async function moveItem({ userId, itemId, x, z, rotation = 0 }, { db = pr
 }
 
 /**
- * Ce que la scène 3D doit dessiner, sans aucun montant : forme, niveau, éléments.
+ * Ce que la scène 3D doit dessiner, sans aucun montant : forme, niveau, éléments posés,
+ * éléments gagnés à poser, objets achetés encore à poser, objets qui vivent autour de l'île.
  *
  * @param {string} userId
  * @param {{ db?: Db }} [options]
@@ -135,6 +174,11 @@ export async function getIslandScene(userId, { db = prisma } = {}) {
     },
   });
   if (!island) return null;
+  const purchases = await db.purchase.findMany({
+    where: { userId, OR: [{ placement: 'ROAMING' }, { placedItem: null }] },
+    select: { id: true, kind: true, placement: true },
+    orderBy: { createdAt: 'asc' },
+  });
   const placedFree = island.items.filter((item) => item.source === 'MILESTONE').length;
   return {
     seed: island.seed,
@@ -142,5 +186,9 @@ export async function getIslandScene(userId, { db = prisma } = {}) {
     bigCount: drawnBigCount(island.record, island.currency.bigMilestone),
     toPlace: itemsToPlace(island.record, island.currency.smallMilestone, placedFree),
     items: island.items.map(({ id, kind, x, z, rotation }) => ({ id, kind, x, z, rotation })),
+    shopToPlace: purchases
+      .filter((purchase) => purchase.placement === 'CELL')
+      .map(({ id, kind }) => ({ purchaseId: id, kind })),
+    roaming: purchases.filter((purchase) => purchase.placement === 'ROAMING').map(({ id, kind }) => ({ id, kind })),
   };
 }

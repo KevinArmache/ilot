@@ -342,7 +342,13 @@
         "pirogue": "Pirogue",
         "pontoon": "Pontoon",
         "path": "Path",
-        "flowers": "Flowers"
+        "flowers": "Flowers",
+        "mango": "Mango tree",
+        "dog": "Little dog",
+        "fountain": "Fountain",
+        "birds": "Birds",
+        "sailboat": "Sailboat",
+        "fireworks": "Fireworks"
       },
       "errors": {
         "occupied": "This square is taken. Choose another one.",
@@ -353,8 +359,10 @@
         "no_island": "Your island is not ready yet.",
         "invalid": "Incomplete request. Try again.",
         "rate_limited": "Easy! Try again in a minute.",
+        "already_placed": "This purchase is already on your island.",
         "network": "That did not work. Check your connection and try again."
-      }
+      },
+      "placeShop": "Place my purchases ({count})"
     }
   },
   "payments": {
@@ -608,6 +616,44 @@
       "unsupportedTitle": "Notifications unavailable",
       "unsupportedIos": "Your iPhone needs iOS 16.4 or later to receive Îlot notifications. Update it in Settings, General, Software Update.",
       "unsupported": "This browser does not support notifications. Install Îlot with Chrome on Android, or Safari on iPhone."
+    }
+  },
+  "shop": {
+    "open": "Shop",
+    "title": "Shop",
+    "lead": "Living objects for your island, paid with your available balance. Locked money is never used.",
+    "available": "Available: {amount}",
+    "from": "From {amount}",
+    "progress": "Your record: {record} of {amount}",
+    "buy": "Buy",
+    "owned": "You have {count}",
+    "full": "Limit reached",
+    "missing": "You need {amount} more available.",
+    "confirmTitle": "Buy {name}?",
+    "confirmLead": "{price} will be taken from your available balance. You will have {rest} left. Your record does not change.",
+    "pin": "PIN code",
+    "pinHint": "The 4 digits you chose when signing up.",
+    "confirm": "Confirm purchase",
+    "pending": "Buying…",
+    "cancel": "Cancel",
+    "close": "Close",
+    "arrived": "{name}: welcome to your island!",
+    "empty": "The shop has nothing for you yet.",
+    "errors": {
+      "expiredForm": "This form has expired. Open the shop again and retry.",
+      "tooManyAttempts": "Too many attempts. Try again in a minute.",
+      "not_found": "This item is no longer for sale.",
+      "locked": "This item is not unlocked yet: your record must reach its milestone first.",
+      "limit_reached": "You already have the maximum for this item.",
+      "no_room": "No free cell on your island for now: it grows at the next big milestone.",
+      "insufficient_funds": "Your available balance is not enough. Locked money cannot be used for purchases.",
+      "no_island": "Your island is not ready yet.",
+      "conflict": "This form has expired. Open the shop again and retry.",
+      "pin": {
+        "wrong": "Wrong PIN code. {count} attempt(s) left before blocking.",
+        "locked": "Too many wrong codes: operations are blocked for 15 minutes.",
+        "missing": "No PIN code on this account. Please contact support."
+      }
     }
   }
 }

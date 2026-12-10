@@ -2,15 +2,17 @@
 
 import dynamic from 'next/dynamic';
 import { Component, useEffect, useMemo, useOptimistic, useState, useTransition } from 'react';
-import { moveItemAction, placeItemAction } from '@/actions/island';
+import { moveItemAction, placeItemAction, placeShopItemAction } from '@/actions/island';
 import { buttonClasses } from '@/components/ui/button';
 import { IslandMark } from '@/components/site/island-mark';
+import { ShopPanel } from '@/components/shop/shop-panel';
 import { buildableCells, createIsland } from '@/lib/island/terrain';
 import { cellKey } from '@/lib/island/placement';
 import { initialQuality, saveQuality, useIslandStore, webglSupported } from './store';
 
 // L'île à l'écran : la scène 3D (chargée après la page, sans rendu serveur) et ses commandes :
-// poser un élément gagné, déplacer un élément, tourner la vue, choisir la qualité.
+// poser un élément gagné ou acheté, déplacer un élément, tourner la vue, choisir la qualité,
+// ouvrir la boutique. Après un dépôt réussi, l'île fait la fête une fois.
 
 /**
  * @typedef {object} SceneCopy
@@ -32,6 +34,7 @@ import { initialQuality, saveQuality, useIslandStore, webglSupported } from './s
  * @property {string} qualityHigh
  * @property {string} qualityLight
  * @property {string} full
+ * @property {string} placeShop
  * @property {Record<string, string>} kinds
  * @property {Record<string, string>} errors
  */
@@ -73,6 +76,19 @@ class SceneBoundary extends Component {
   }
 }
 
+/** Point qui pulse sur un bouton : quelque chose attend le joueur. */
+function PulseDot() {
+  return (
+    <span aria-hidden="true" className="absolute -top-1 -right-1 flex size-3.5">
+      <span className="absolute inline-flex size-full animate-ping rounded-full bg-lagoon-bright opacity-80 motion-reduce:animate-none" />
+      <span className="relative inline-flex size-3.5 rounded-full border-2 border-white bg-lagoon-bright" />
+    </span>
+  );
+}
+
+/** Dernier dépôt fêté sur cet appareil. */
+const PARTY_KEY = 'ilot-party';
+
 /** Bouton rond des commandes de la vue. */
 const roundButton =
   'pointer-events-auto flex size-11 items-center justify-center rounded-full border border-white/70 bg-white/85 text-lagoon-deep shadow-[0_8px_20px_-10px_rgb(7_59_76/0.6)] backdrop-blur transition-colors hover:bg-white';
@@ -82,11 +98,18 @@ const roundButton =
  *   island: import('./scene').SceneIsland,
  *   toPlace: number,
  *   freeKinds: string[],
+ *   shopToPlace: { purchaseId: string, kind: string }[],
+ *   shop: {
+ *     entries: import('@/components/shop/shop-panel').ShopPanelEntry[],
+ *     available: string,
+ *     copy: import('@/components/shop/shop-panel').ShopPanelCopy,
+ *   } | null,
+ *   celebrateKey: string | null,
  *   copy: SceneCopy,
  *   panels: { house: import('react').ReactNode, vault: import('react').ReactNode },
  * }} props
  */
-export function IslandGame({ island, toPlace, freeKinds, copy, panels }) {
+export function IslandGame({ island, toPlace, freeKinds, shopToPlace, shop, celebrateKey, copy, panels }) {
   const placing = useIslandStore((state) => state.placing);
   const cell = useIslandStore((state) => state.cell);
   const rotation = useIslandStore((state) => state.rotation);
@@ -113,6 +136,18 @@ export function IslandGame({ island, toPlace, freeKinds, copy, panels }) {
     return () => useIslandStore.getState().stopPlacing();
   }, []);
 
+  // Fête après un dépôt réussi, une seule fois par dépôt et par appareil.
+  useEffect(() => {
+    if (!celebrateKey) return;
+    try {
+      if (localStorage.getItem(PARTY_KEY) === celebrateKey) return;
+      localStorage.setItem(PARTY_KEY, celebrateKey);
+    } catch {
+      return;
+    }
+    useIslandStore.getState().requestParty();
+  }, [celebrateKey]);
+
   /** Première case libre, au plus près de la maison. */
   function autoCell() {
     const movingId = placing?.mode === 'move' ? placing.itemId : null;
@@ -127,18 +162,28 @@ export function IslandGame({ island, toPlace, freeKinds, copy, panels }) {
     setError(null);
     const target = { x: cell.x, z: cell.z, rotation };
     startTransition(async () => {
+      let result;
       if (placing.mode === 'place') {
         applyOptimistic({ id: `pending-${cellKey(cell.x, cell.z)}`, kind: placing.kind, ...target });
-        const result = await placeItemAction({ kind: placing.kind, ...target });
-        if (result.ok) useIslandStore.getState().stopPlacing();
-        else setError(copy.errors[result.error] ?? copy.errors.network);
+        result = await placeItemAction({ kind: placing.kind, ...target });
+      } else if (placing.mode === 'shop') {
+        applyOptimistic({ id: `pending-${placing.purchaseId}`, kind: placing.kind, ...target });
+        result = await placeShopItemAction({ purchaseId: placing.purchaseId, ...target });
       } else {
         applyOptimistic({ id: placing.itemId, kind: placing.kind, ...target });
-        const result = await moveItemAction({ itemId: placing.itemId, ...target });
-        if (result.ok) useIslandStore.getState().stopPlacing();
-        else setError(copy.errors[result.error] ?? copy.errors.network);
+        result = await moveItemAction({ itemId: placing.itemId, ...target });
       }
+      if (result.ok) useIslandStore.getState().stopPlacing();
+      else setError(copy.errors[result.error] ?? copy.errors.network);
     });
+  }
+
+  /** @param {{ id: string, kind: string, placement: 'CELL' | 'ROAMING' }} purchase */
+  function onBought(purchase) {
+    // Un objet acheté se pose tout de suite ; oiseaux et voilier arrivent seuls.
+    if (purchase.placement !== 'CELL') return;
+    setError(null);
+    useIslandStore.getState().startPlacing({ mode: 'shop', purchaseId: purchase.id, kind: purchase.kind });
   }
 
   const fallback = (
@@ -260,7 +305,7 @@ export function IslandGame({ island, toPlace, freeKinds, copy, panels }) {
                 aria-busy={pending}
                 className={buttonClasses({ size: 'sm' })}
               >
-                {placing.mode === 'place' ? copy.confirm : copy.moveConfirm}
+                {placing.mode === 'move' ? copy.moveConfirm : copy.confirm}
               </button>
             </div>
           </section>
@@ -331,6 +376,16 @@ export function IslandGame({ island, toPlace, freeKinds, copy, panels }) {
               </button>
             </div>
           </section>
+        ) : panel === 'shop' ? (
+          shop ? (
+            <ShopPanel
+              entries={shop.entries}
+              available={shop.available}
+              copy={shop.copy}
+              onClose={() => useIslandStore.getState().openPanel(null)}
+              onBought={onBought}
+            />
+          ) : null
         ) : panel ? (
           <section className="pointer-events-auto w-full max-w-md rounded-[var(--radius-card)] border border-line bg-white/95 p-4 shadow-[0_20px_40px_-20px_rgb(7_59_76/0.5)] backdrop-blur">
             {panels[panel]}
@@ -342,18 +397,35 @@ export function IslandGame({ island, toPlace, freeKinds, copy, panels }) {
               {copy.close}
             </button>
           </section>
-        ) : toPlace > 0 ? (
-          <button
-            type="button"
-            onClick={() => setPicker(true)}
-            className={buttonClasses({ size: 'md', className: 'pointer-events-auto relative' })}
-          >
-            <span aria-hidden="true" className="absolute -top-1 -right-1 flex size-3.5">
-              <span className="absolute inline-flex size-full animate-ping rounded-full bg-lagoon-bright opacity-80 motion-reduce:animate-none" />
-              <span className="relative inline-flex size-3.5 rounded-full border-2 border-white bg-lagoon-bright" />
-            </span>
-            {copy.place.replace('{count}', String(toPlace))}
-          </button>
+        ) : toPlace > 0 || shopToPlace.length > 0 ? (
+          <div className="flex flex-wrap justify-center gap-2">
+            {toPlace > 0 ? (
+              <button
+                type="button"
+                onClick={() => setPicker(true)}
+                className={buttonClasses({ size: 'md', className: 'pointer-events-auto relative' })}
+              >
+                <PulseDot />
+                {copy.place.replace('{count}', String(toPlace))}
+              </button>
+            ) : null}
+            {shopToPlace.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => {
+                  const [next] = shopToPlace;
+                  setError(null);
+                  useIslandStore
+                    .getState()
+                    .startPlacing({ mode: 'shop', purchaseId: next.purchaseId, kind: next.kind });
+                }}
+                className={buttonClasses({ size: 'md', className: 'pointer-events-auto relative' })}
+              >
+                <PulseDot />
+                {copy.placeShop.replace('{count}', String(shopToPlace.length))}
+              </button>
+            ) : null}
+          </div>
         ) : null}
       </div>
     </>

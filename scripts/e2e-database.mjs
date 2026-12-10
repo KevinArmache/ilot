@@ -1,5 +1,5 @@
 // Base PGlite pour les parcours de bout en bout (`pnpm test:e2e:journey`) : toutes les
-// migrations, la RDC ouverte et deux joueurs de test (un par projet Playwright), servie sur
+// migrations, la RDC ouverte et quatre joueurs de test (deux parcours, un par projet Playwright), servie sur
 // 127.0.0.1. Rien ne touche à Neon. Le processus tourne jusqu'à ce qu'on l'arrête.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -8,7 +8,12 @@ import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
 import { hashPassword } from 'better-auth/crypto';
 
 export const E2E_PASSWORD = 'mot de passe de test e2e';
-export const E2E_PLAYERS = ['e2e-desktop@ilot.test', 'e2e-mobile@ilot.test'];
+export const E2E_PLAYERS = [
+  'e2e-desktop@ilot.test',
+  'e2e-mobile@ilot.test',
+  'e2e-shop-desktop@ilot.test',
+  'e2e-shop-mobile@ilot.test',
+];
 
 const port = Number(process.env.E2E_DB_PORT ?? 5433);
 const db = new PGlite();

@@ -184,7 +184,8 @@ describe('garde-fous de la base', () => {
       expect(await rejects(tx, () => insert({ x: 2, z: 0 }))).toMatch(/placedItem_reserved_check/);
       expect(await rejects(tx, () => insert({ kind: 'Palm tree' }))).toMatch(/placedItem_kind_check/);
       expect(await rejects(tx, () => insert({ rotation: 4 }))).toMatch(/placedItem_rotation_check/);
-      expect(await rejects(tx, () => insert({ source: 'SHOP' }))).toMatch(/only milestone items/);
+      // Un objet de la boutique ne se pose qu'avec son achat (migration *_shop).
+      expect(await rejects(tx, () => insert({ source: 'SHOP' }))).toMatch(/own purchase/);
 
       const item = await insert({});
       // Un seul petit palier : le deuxième élément gratuit est refusé par la base elle-même.

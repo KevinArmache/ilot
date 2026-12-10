@@ -342,7 +342,13 @@
         "pirogue": "Pirogue",
         "pontoon": "Ponton",
         "path": "Chemin",
-        "flowers": "Fleurs"
+        "flowers": "Fleurs",
+        "mango": "Manguier",
+        "dog": "Petit chien",
+        "fountain": "Fontaine",
+        "birds": "Oiseaux",
+        "sailboat": "Voilier",
+        "fireworks": "Feux d’artifice"
       },
       "errors": {
         "occupied": "Cette case est déjà prise. Choisis-en une autre.",
@@ -353,8 +359,10 @@
         "no_island": "Ton île n’est pas encore prête.",
         "invalid": "Demande incomplète. Réessaie.",
         "rate_limited": "Doucement ! Réessaie dans une minute.",
+        "already_placed": "Cet achat est déjà posé sur ton île.",
         "network": "L’opération n’a pas abouti. Vérifie ta connexion et réessaie."
-      }
+      },
+      "placeShop": "Poser mes achats ({count})"
     }
   },
   "payments": {
@@ -611,6 +619,44 @@
       "unsupportedTitle": "Notifications indisponibles",
       "unsupportedIos": "Ton iPhone doit avoir iOS 16.4 ou plus pour recevoir les notifications d’Îlot. Mets-le à jour dans Réglages, Général, Mise à jour logicielle.",
       "unsupported": "Ce navigateur ne gère pas les notifications. Installe Îlot avec Chrome sur Android, ou Safari sur iPhone."
+    }
+  },
+  "shop": {
+    "open": "Boutique",
+    "title": "Boutique",
+    "lead": "Des objets vivants pour ton île, payés avec ton solde disponible. L’argent bloqué n’y sert jamais.",
+    "available": "Disponible : {amount}",
+    "from": "Dès {amount}",
+    "progress": "Ton record : {record} sur {amount}",
+    "buy": "Acheter",
+    "owned": "Tu en as {count}",
+    "full": "Maximum atteint",
+    "missing": "Il te manque {amount} disponibles.",
+    "confirmTitle": "Acheter {name} ?",
+    "confirmLead": "{price} seront retirés de ton solde disponible. Il te restera {rest}. Ton record ne change pas.",
+    "pin": "Code PIN",
+    "pinHint": "Les 4 chiffres choisis à l’inscription.",
+    "confirm": "Confirmer l’achat",
+    "pending": "Achat en cours…",
+    "cancel": "Annuler",
+    "close": "Fermer",
+    "arrived": "{name} : bienvenue sur ton île !",
+    "empty": "La boutique n’a encore rien à te proposer.",
+    "errors": {
+      "expiredForm": "Le formulaire a expiré. Rouvre la boutique et réessaie.",
+      "tooManyAttempts": "Trop de tentatives. Réessaie dans une minute.",
+      "not_found": "Cet objet n’est plus en vente.",
+      "locked": "Cet objet n’est pas encore débloqué : ton record doit d’abord atteindre son palier.",
+      "limit_reached": "Tu as déjà le maximum pour cet objet.",
+      "no_room": "Plus de case libre sur ton île pour l’instant : elle s’agrandit au prochain grand palier.",
+      "insufficient_funds": "Ton solde disponible ne suffit pas. L’argent bloqué ne sert pas aux achats.",
+      "no_island": "Ton île n’est pas encore prête.",
+      "conflict": "Le formulaire a expiré. Rouvre la boutique et réessaie.",
+      "pin": {
+        "wrong": "Code PIN incorrect. Encore {count} essai(s) avant le blocage.",
+        "locked": "Trop de codes faux : les opérations sont bloquées pendant 15 minutes.",
+        "missing": "Aucun code PIN enregistré sur ce compte. Contacte l’assistance."
+      }
     }
   }
 }

@@ -3,6 +3,8 @@ import { prisma } from '@/lib/prisma';
 import { getBalances } from '@/lib/ledger/balances';
 import { getFreeItems, getHouseLevels } from '@/lib/settings';
 import { getIslandScene } from '@/lib/island/service';
+import { localized } from '@/lib/shop/catalog';
+import { getShop } from '@/lib/shop/service';
 import { formatMoney } from '@/lib/money-format';
 import { houseLevel } from '@/lib/rules/house';
 import { milestoneCount, nextRecord, remainingToNext } from '@/lib/rules/milestones';
@@ -21,13 +23,16 @@ export async function generateMetadata() {
   return { title: t.island.metaTitle, robots: { index: false, follow: false } };
 }
 
+/** Un dépôt réussi se fête s'il date de moins d'un jour (une fois par appareil). */
+const PARTY_WINDOW_MS = 24 * 60 * 60 * 1000;
+
 export default async function IslandPage() {
   const { session, profile } = await requireProfile();
   const userId = session.user.id;
   const locale = await getLocale();
   // Blocages arrivés à leur date : rendus au disponible avant l'affichage.
   await settlePlayerVault(userId);
-  const [t, balances, levels, freeKinds, island, payments, vault] = await Promise.all([
+  const [t, balances, levels, freeKinds, island, payments, vault, shop, lastDeposit] = await Promise.all([
     loadTranslations(locale),
     getBalances(prisma, userId, profile.currencyCode),
     getHouseLevels(),
@@ -40,6 +45,17 @@ export default async function IslandPage() {
       select: { id: true, kind: true, status: true, ledgerAmount: true, createdAt: true },
     }),
     getVault(userId, { historyLimit: 0 }),
+    getShop(userId),
+    prisma.payment.findFirst({
+      where: {
+        userId,
+        kind: 'DEPOSIT',
+        status: 'SUCCEEDED',
+        completedAt: { gte: new Date(Date.now() - PARTY_WINDOW_MS) },
+      },
+      orderBy: { completedAt: 'desc' },
+      select: { id: true },
+    }),
   ]);
   const pendingEmergency = vault.active.find((lock) => lock.pending)?.pending ?? null;
   const { currency } = profile;
@@ -50,6 +66,7 @@ export default async function IslandPage() {
   const houseNames = /** @type {Record<string, string>} */ (t.island.houseLevels);
   const provider = getActiveProvider();
   const dates = new Intl.DateTimeFormat(intlLocales[locale], { dateStyle: 'medium' });
+  const storedRecord = island?.record ?? 0n;
 
   return (
     <IslandView
@@ -86,10 +103,65 @@ export default async function IslandPage() {
           house: { level: house.level, extraFloors },
           hasVault: vault.locked > 0n,
           items: island?.items ?? [],
+          roaming: island?.roaming ?? [],
         },
         toPlace: island?.toPlace ?? 0,
         freeKinds,
+        shopToPlace: island?.shopToPlace ?? [],
+        celebrateKey: lastDeposit?.id ?? null,
       }}
+      shop={
+        shop
+          ? {
+              available: fillTemplate(t.shop.available, { amount: money(shop.available) }),
+              copy: {
+                title: t.shop.title,
+                lead: t.shop.lead,
+                buy: t.shop.buy,
+                full: t.shop.full,
+                pin: t.shop.pin,
+                pinHint: t.shop.pinHint,
+                confirm: t.shop.confirm,
+                pending: t.shop.pending,
+                cancel: t.shop.cancel,
+                close: t.shop.close,
+                empty: t.shop.empty,
+              },
+              entries: shop.entries.map((entry) => {
+                const name = localized(entry.name, locale);
+                return {
+                  id: entry.id,
+                  kind: entry.kind,
+                  placement: entry.placement,
+                  name,
+                  description: localized(entry.description, locale),
+                  unlocked: entry.unlocked,
+                  full: entry.full,
+                  affordable: entry.affordable,
+                  price: money(entry.price),
+                  from: fillTemplate(t.shop.from, { amount: money(entry.unlockAt) }),
+                  progress: entry.progress,
+                  progressLabel: fillTemplate(t.shop.progress, {
+                    record: money(storedRecord),
+                    amount: money(entry.unlockAt),
+                  }),
+                  owned: entry.owned > 0 ? fillTemplate(t.shop.owned, { count: entry.owned }) : null,
+                  confirmTitle: fillTemplate(t.shop.confirmTitle, { name }),
+                  confirmLead: entry.affordable
+                    ? fillTemplate(t.shop.confirmLead, {
+                        price: money(entry.price),
+                        rest: money(shop.available - entry.price),
+                      })
+                    : null,
+                  missing: entry.affordable
+                    ? null
+                    : fillTemplate(t.shop.missing, { amount: money(entry.price - shop.available) }),
+                  arrived: fillTemplate(t.shop.arrived, { name }),
+                };
+              }),
+            }
+          : null
+      }
       payments={payments.map((payment) => ({
         id: payment.id,
         label: payment.kind === 'DEPOSIT' ? t.island.history.deposit : t.island.history.withdrawal,
