@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
 import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
 import { hashPassword } from 'better-auth/crypto';
+import { pinTestRates } from '../src/test/test-rates.js';
 
 export const E2E_PASSWORD = 'mot de passe de test e2e';
 export const E2E_PLAYERS = [
@@ -27,6 +28,7 @@ for (const name of readdirSync(migrationsDir)
   .sort()) {
   await db.exec(readFileSync(join(migrationsDir, name, 'migration.sql'), 'utf8'));
 }
+await pinTestRates(db);
 await db.exec(`UPDATE "country" SET "isOpen" = true WHERE "code" = 'CD'`);
 const hash = await hashPassword(E2E_PASSWORD);
 for (const [index, email] of E2E_PLAYERS.entries()) {

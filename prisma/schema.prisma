@@ -139,6 +139,9 @@ enum LedgerAccountKind {
   SHOP_REVENUE
   PARTNER_FLOAT
   IN_TRANSIT
+  /// Position de change, par monnaie : contrepartie d'un dépôt ou d'un retrait converti
+  /// (compte en dollars payé en monnaie locale). Peut être négative.
+  FX_POSITION
 }
 
 enum LedgerJournalKind {
@@ -237,77 +240,134 @@ model Setting {
 /// Monnaies proposées. Les montants sont en plus petite unité utilisée (`decimals`).
 model Currency {
   /// Code ISO 4217
-  code           String          @id @db.Char(3)
+  code           String           @id @db.Char(3)
   /// Symbole affiché : FC, FCFA, $
   symbol         String
   /// Décimales utilisées en pratique : 0 pour CDF et XOF, 2 pour USD
   decimals       Int
-  /// Seuil d'un petit palier (un élément gratuit)
+  /// Seuil d'un petit palier (un élément gratuit) : 5 $ au taux du jour (amounts.usd)
   smallMilestone BigInt
-  /// Seuil d'un grand palier (terrain et maison)
+  /// Seuil d'un grand palier (terrain et maison) : 50 $ au taux du jour
   bigMilestone   BigInt
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
   countries      Country[]
   profiles       PlayerProfile[]
   islands        Island[]
   vaultLocks     VaultLock[]
   shopPrices     ShopItemPrice[]
+  rates          ExchangeRate[]
+  networks       PaymentNetwork[]
 
   @@map("currency")
+}
+
+/// Taux de change : unités de la monnaie pour 1 dollar, en millionièmes. On ajoute une ligne à
+/// chaque relecture (historique complet), on n'en modifie jamais. Taux en vigueur : la dernière.
+model ExchangeRate {
+  id           BigInt   @id @default(autoincrement())
+  currencyCode String   @db.Char(3)
+  currency     Currency @relation(fields: [currencyCode], references: [code], onDelete: Restrict, onUpdate: Restrict)
+  unitsPerUsd  BigInt
+  /// saspay (relu chaque jour) ou manual (saisi dans le panel)
+  source       String
+  /// Taux tel que donné par la source, et sa paire (« CDF>USD 0.00044085 »)
+  sourceRate   String
+  /// Date du taux chez la source
+  observedAt   DateTime
+  createdById  String?
+  createdAt    DateTime @default(now())
+
+  @@index([currencyCode, createdAt(sort: Desc)])
+  @@map("exchangeRate")
+}
+
+/// Réseau mobile money proposé par SasPay pour ce compte marchand (relu chaque jour sur
+/// /pricing/my-rates/) : un opérateur dans un pays, dans une monnaie.
+model PaymentNetwork {
+  /// Code SasPay : orange_cd, vodacom_cd_usd…
+  code            String          @id
+  countryCode     String          @db.Char(2)
+  country         Country         @relation(fields: [countryCode], references: [code], onDelete: Restrict, onUpdate: Restrict)
+  currencyCode    String          @db.Char(3)
+  currency        Currency        @relation(fields: [currencyCode], references: [code], onDelete: Restrict, onUpdate: Restrict)
+  /// Pays envoyé à SasPay : celui du réseau (XC pour les réseaux en dollars de la RDC)
+  providerCountry String          @db.Char(2)
+  name            String
+  payinAvailable  Boolean
+  payoutAvailable Boolean
+  /// Code à usage unique à obtenir sur le téléphone avant le dépôt (Orange Côte d'Ivoire…)
+  otpRequired     Boolean         @default(false)
+  /// Comment l'obtenir ({amount} : montant à payer)
+  otpInstructions String          @default("")
+  /// Paliers de frais SasPay tels que donnés par SasPay (estimation affichée au joueur)
+  payinFees       Json            @default("[]")
+  payoutFees      Json            @default("[]")
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  profiles        PlayerProfile[]
+
+  @@index([countryCode])
+  @@map("paymentNetwork")
 }
 
 /// Pays : tout ce qui dépend du pays se règle ici, sans changer le code (D15).
 model Country {
   /// Code ISO 3166-1 alpha-2
-  code          String          @id @db.Char(2)
-  currencyCode  String          @db.Char(3)
-  currency      Currency        @relation(fields: [currencyCode], references: [code], onDelete: Restrict, onUpdate: Restrict)
+  code             String           @id @db.Char(2)
+  currencyCode     String           @db.Char(3)
+  currency         Currency         @relation(fields: [currencyCode], references: [code], onDelete: Restrict, onUpdate: Restrict)
   /// Langue proposée par défaut (fr ou en)
-  defaultLocale String
+  defaultLocale    String
   /// Fuseau horaire IANA (semaines et mois des classements, vie de l'îlot)
-  timeZone      String
+  timeZone         String
   /// Indicatif téléphonique, par exemple +243
-  dialCode      String
+  dialCode         String
+  /// Le 0 initial fait partie du numéro (Bénin, Côte d'Ivoire, Congo, Gabon : +229 01…)
+  keepsLeadingZero Boolean          @default(false)
   /// Inscriptions ouvertes : un pays ne s'ouvre qu'avec un partenaire agréé (D8)
-  isOpen        Boolean         @default(false)
-  createdAt     DateTime        @default(now())
-  updatedAt     DateTime        @updatedAt
-  profiles      PlayerProfile[]
-  cities        City[]
+  isOpen           Boolean          @default(false)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  profiles         PlayerProfile[]
+  cities           City[]
+  networks         PaymentNetwork[]
 
   @@map("country")
 }
 
 /// Profil de jeu d'un joueur, rempli au premier réglage après l'inscription.
 model PlayerProfile {
-  userId              String   @id
-  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Restrict)
-  countryCode         String   @db.Char(2)
-  country             Country  @relation(fields: [countryCode], references: [code], onDelete: Restrict, onUpdate: Restrict)
+  userId              String          @id
+  user                User            @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  countryCode         String          @db.Char(2)
+  country             Country         @relation(fields: [countryCode], references: [code], onDelete: Restrict, onUpdate: Restrict)
   /// Monnaie du compte : celle du pays ou USD (D12)
-  currencyCode        String   @db.Char(3)
-  currency            Currency @relation(fields: [currencyCode], references: [code], onDelete: Restrict, onUpdate: Restrict)
+  currencyCode        String          @db.Char(3)
+  currency            Currency        @relation(fields: [currencyCode], references: [code], onDelete: Restrict, onUpdate: Restrict)
   locale              String
   /// Nom et prénom tels que sur la pièce d'identité
   legalName           String
   /// Numéro mobile money au format E.164 (dépôts et retraits)
   mobileMoneyNumber   String
+  /// Dernier opérateur choisi pour un dépôt ou un retrait (proposé la fois suivante)
+  networkCode         String?
+  network             PaymentNetwork? @relation(fields: [networkCode], references: [code], onDelete: Restrict, onUpdate: Restrict)
   /// 1 : e-mail confirmé, nom et numéro ; 2 : pièce d'identité et selfie
-  kycLevel            Int      @default(1)
+  kycLevel            Int             @default(1)
   /// Ville choisie par le joueur (facultative) : classements par ville
   cityId              String?
-  city                City?    @relation(fields: [cityId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  city                City?           @relation(fields: [cityId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   /// Pseudonyme des classements (D14) : généré au premier réglage, modifiable, jamais le nom réel
   pseudonym           String
   /// Pseudonyme en minuscules et sans accents : deux joueurs n'ont jamais le même
-  pseudonymKey        String   @unique
+  pseudonymKey        String          @unique
   /// Accord pour les classements publics. Changé seulement par une ligne de leaderboardConsent
-  leaderboardPublic   Boolean  @default(false)
+  leaderboardPublic   Boolean         @default(false)
   /// Ville affichée à côté du pseudonyme (avec l'accord seulement)
-  leaderboardShowCity Boolean  @default(false)
-  createdAt           DateTime @default(now())
-  updatedAt           DateTime @updatedAt
+  leaderboardShowCity Boolean         @default(false)
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
 
   @@index([countryCode])
   @@index([cityId])
@@ -362,6 +422,10 @@ model Island {
   seed         Int
   /// max(record, disponible + bloqué), mis à jour à chaque dépôt réussi
   record       BigInt              @default(0)
+  /// Petits et grands paliers atteints. Tenus par la base, ils ne baissent jamais, même quand
+  /// un taux de change relève le seuil : l'îlot ne rétrécit pas.
+  smallCount   Int                 @default(0)
+  bigCount     Int                 @default(0)
   createdAt    DateTime            @default(now())
   updatedAt    DateTime            @updatedAt
   items        PlacedItem[]
@@ -424,6 +488,10 @@ model ShopItem {
   maxPerPlayer  Int?
   /// Pays où l'objet est vendu (ISO 3166-1 alpha-2) ; vide : tous les pays
   countries     String[]        @default([])
+  /// Seuil de déblocage et prix de référence, en cents de dollar : chaque monnaie en reçoit
+  /// l'équivalent au taux du jour (shopItemPrice)
+  unlockAtUsd   BigInt
+  priceUsd      BigInt
   /// Mise en vente
   availableFrom DateTime        @default(now())
   /// Retrait de la vente : les objets déjà achetés restent sur les îles
@@ -509,10 +577,21 @@ model Payment {
   amount            BigInt
   /// Frais d'Îlot
   fee               BigInt
-  /// Dépôt : montant payé chez le fournisseur ; retrait : montant envoyé au joueur
+  /// Dépôt : montant payé chez le fournisseur ; retrait : montant envoyé au joueur (monnaie du compte)
   providerAmount    BigInt
   /// Dépôt : montant crédité au joueur ; retrait : montant débité au joueur
   ledgerAmount      BigInt
+  /// Monnaie et montant réellement payés ou envoyés par le mobile money : providerAmount converti
+  /// quand le compte est en dollars et que l'opérateur paie en monnaie locale
+  payCurrency       String         @db.Char(3)
+  payAmount         BigInt
+  /// Taux appliqués (unités pour 1 $, en millionièmes) : monnaie du compte et monnaie payée
+  accountRate       BigInt
+  payRate           BigInt
+  /// Opérateur SasPay (orange_cd…) ; vide pour le fournisseur de test
+  network           String?
+  /// Page de paiement de l'opérateur (Wave, Orange…), quand il en donne une
+  checkoutUrl       String?
   /// Taux et mode en vigueur à la création
   feeRateBps        Int
   feeMode           String

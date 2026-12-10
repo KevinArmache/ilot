@@ -4,6 +4,9 @@ import { prisma } from './prisma.js';
 import { hashPin } from './pin.js';
 import { saveOnboarding } from './player.js';
 import { PIN_LOCK_MINUTES, PIN_MAX_ATTEMPTS, verifyUserPin } from './player-pin.js';
+import { getSetting } from './settings.js';
+import { getRatedCurrencies } from './rates/service.js';
+import { currencyMilestones, parseUsdAmounts } from './rates/derived.js';
 
 // Pays, profil joueur, code PIN et journal d'audit contre la base Neon du .env
 // (`pnpm test:integration`, après la migration *_countries_players).
@@ -76,13 +79,24 @@ describe('pays et monnaies', () => {
     expect(byCode.CD).toMatchObject({ currencyCode: 'CDF' });
     expect(byCode.CI).toMatchObject({ currencyCode: 'XOF' });
     expect(byCode.CM).toMatchObject({ currencyCode: 'XAF' });
-    const currencies = await prisma.currency.findMany({ select: { code: true, smallMilestone: true } });
-    expect(Object.fromEntries(currencies.map((currency) => [currency.code, currency.smallMilestone]))).toMatchObject({
-      CDF: 10_000n,
-      XOF: 3_000n,
-      XAF: 3_000n,
-      USD: 500n,
+    expect(byCode.GH).toMatchObject({ currencyCode: 'GHS', isOpen: false });
+    // Paliers : 5 $ et 50 $ dans chaque monnaie, au taux en vigueur.
+    const usd = parseUsdAmounts(await getSetting('amounts.usd'));
+    const rated = await getRatedCurrencies();
+    const currencies = await prisma.currency.findMany({
+      select: { code: true, smallMilestone: true, bigMilestone: true },
     });
+    expect(currencies.length).toBeGreaterThanOrEqual(15);
+    for (const currency of currencies) {
+      const unit = rated.get(currency.code);
+      expect(unit, currency.code).toBeDefined();
+      expect({ code: currency.code, ...currencyMilestones(usd, /** @type {any} */ (unit)) }).toEqual({
+        code: currency.code,
+        smallMilestone: currency.smallMilestone,
+        bigMilestone: currency.bigMilestone,
+      });
+    }
+    expect(rated.get('USD')?.rate).toBe(1_000_000n);
   });
 });
 

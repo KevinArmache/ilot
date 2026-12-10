@@ -167,6 +167,8 @@ describe('acheter dans la boutique', () => {
             kind: 'mango',
             name: { fr: id, en: id },
             description: { fr: '', en: '' },
+            unlockAtUsd: 0n,
+            priceUsd: 5n,
             ...spec,
             prices: { create: { currencyCode: 'CDF', unlockAt: 0n, price: 100n } },
           },

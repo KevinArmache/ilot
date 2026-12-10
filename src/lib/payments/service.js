@@ -9,6 +9,7 @@ import { InsufficientFundsError, postJournal, reverseJournal } from '../ledger/p
 import { getBalances } from '../ledger/balances.js';
 import { checkPaymentLimit, paymentQuote, storedQuote } from './quote.js';
 import { queueNotification } from '../push/queue.js';
+import { getRatedCurrency } from '../rates/service.js';
 
 // Paiements mobile money : machine à états, notifications des fournisseurs, écritures au ledger.
 //
@@ -66,15 +67,23 @@ async function prepare(db, { userId, kind, amount, now }) {
     select: { currencyCode: true, mobileMoneyNumber: true },
   });
   if (!profile) throw new PaymentError('no_profile');
-  const [fees, limits] = await Promise.all([
+  const [fees, limits, account] = await Promise.all([
     getFeeConfig({ at: now, db }),
     getPaymentLimits(profile.currencyCode, { at: now, db }),
+    getRatedCurrency(profile.currencyCode, { db }),
   ]);
   const limit = checkPaymentLimit(kind, amount, limits);
   if (limit) throw new PaymentError(limit.problem === 'min' ? 'limit_min' : 'limit_max', { bound: limit.bound });
   const quote = paymentQuote(kind, amount, fees);
   if (quote.ledgerAmount <= 0n || quote.providerAmount <= 0n) throw new PaymentError('limit_min');
-  return { profile, quote };
+  // Montant réellement demandé au fournisseur, figé avec les taux du jour.
+  const pay = {
+    payCurrency: profile.currencyCode,
+    payAmount: quote.providerAmount,
+    accountRate: account.rate,
+    payRate: account.rate,
+  };
+  return { profile, quote, pay };
 }
 
 /**
@@ -101,7 +110,7 @@ export async function createDeposit(
 ) {
   const existing = await findByIdempotencyKey(db, userId, idempotencyKey);
   if (existing) return existing;
-  const { profile, quote } = await prepare(db, { userId, kind: 'DEPOSIT', amount, now });
+  const { profile, quote, pay } = await prepare(db, { userId, kind: 'DEPOSIT', amount, now });
   const expiresAt = new Date(now.getTime() + (await getDepositExpiryMinutes({ at: now, db })) * 60_000);
   let payment;
   try {
@@ -119,6 +128,7 @@ export async function createDeposit(
         feeRateBps: quote.rateBps,
         feeMode: quote.mode,
         mobileMoneyNumber: profile.mobileMoneyNumber,
+        ...pay,
         idempotencyKey,
         expiresAt,
       },
@@ -150,7 +160,7 @@ export async function createWithdrawal(
   if (existing) return existing;
   const expiryMinutes = await getDepositExpiryMinutes({ at: now, db });
   const payment = await inTransaction(db, async (tx) => {
-    const { profile, quote } = await prepare(tx, { userId, kind: 'WITHDRAWAL', amount, now });
+    const { profile, quote, pay } = await prepare(tx, { userId, kind: 'WITHDRAWAL', amount, now });
     const id = randomUUID();
     const hold = withdrawalHoldJournal({
       userId,
@@ -187,6 +197,7 @@ export async function createWithdrawal(
         feeRateBps: quote.rateBps,
         feeMode: quote.mode,
         mobileMoneyNumber: profile.mobileMoneyNumber,
+        ...pay,
         idempotencyKey,
         holdJournalId: journalId,
         expiresAt: new Date(now.getTime() + expiryMinutes * 60_000),

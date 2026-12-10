@@ -3,11 +3,12 @@ import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
 import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
+import { pinTestRates } from './test-rates.js';
 
 // Projet de tests `db` (`pnpm test:db`) : PostgreSQL embarqué (PGlite), sans réseau ni Neon.
 // Toutes les migrations de prisma/migrations sont appliquées dans l'ordre, puis la base est
-// servie sur un port local libre. Une seule connexion : PGlite n'a qu'une session, deux
-// connexions mélangeraient leurs transactions.
+// servie sur un port local libre, avec des taux de change ronds (test-rates.js). Une seule
+// connexion : PGlite n'a qu'une session, deux connexions mélangeraient leurs transactions.
 
 const MIGRATIONS_DIR = 'prisma/migrations';
 
@@ -34,6 +35,7 @@ export default async function setup(project) {
   for (const name of migrations) {
     await db.exec(readFileSync(join(MIGRATIONS_DIR, name, 'migration.sql'), 'utf8'));
   }
+  await pinTestRates(db);
   const port = await freePort();
   const server = new PGLiteSocketServer({ db, host: '127.0.0.1', port, maxConnections: 1 });
   await server.start();
