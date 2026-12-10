@@ -1,12 +1,13 @@
 'use client';
 
 import { useActionState, useId } from 'react';
-import { saveCityAction, savePseudonymAction } from '@/actions/leaderboards';
+import { savePseudonymAction } from '@/actions/leaderboards';
+import { saveDisplayCurrencyAction } from '@/actions/profile';
 import { buttonClasses } from '@/components/ui/button';
 import { fieldClasses, noticeClasses } from '@/components/ui/field';
 import { describedBy, FormField } from '@/components/ui/form-field';
 
-// Réglages du compte liés aux classements : pseudonyme (modéré par le serveur) et ville.
+// Réglages du compte : pseudonyme des classements (modéré par le serveur) et monnaie d'affichage.
 
 /**
  * @param {{ notice?: string }} props
@@ -60,31 +61,34 @@ export function PseudonymForm({ pseudonym, copy }) {
 }
 
 /**
+ * Monnaie dans laquelle le joueur voit ses montants. « Automatique » suit la monnaie du pays.
+ *
  * @param {{
- *   cities: { id: string, name: string }[],
- *   cityId: string | null,
- *   copy: { label: string, none: string, hint: string, save: string, pending: string },
+ *   value: string,
+ *   options: { code: string, label: string }[],
+ *   copy: { label: string, auto: string, hint: string, save: string, pending: string },
  * }} props
+ *   value : code choisi, ou '' pour automatique
  */
-export function CityForm({ cities, cityId, copy }) {
-  const [state, formAction, isPending] = useActionState(saveCityAction, null);
-  const selectId = `${useId()}-city`;
+export function DisplayCurrencyForm({ value, options, copy }) {
+  const [state, formAction, isPending] = useActionState(saveDisplayCurrencyAction, null);
+  const selectId = `${useId()}-currency`;
   return (
     <form action={formAction} className="space-y-4">
       <Saved notice={state?.notice} />
       <FormField inputId={selectId} label={copy.label} hint={copy.hint} error={state?.error}>
         <select
           id={selectId}
-          name="cityId"
-          defaultValue={cityId ?? ''}
+          name="currency"
+          defaultValue={value}
           aria-invalid={state?.error ? true : undefined}
           aria-describedby={describedBy(selectId, { hint: copy.hint, error: state?.error })}
           className={fieldClasses}
         >
-          <option value="">{copy.none}</option>
-          {cities.map((city) => (
-            <option key={city.id} value={city.id}>
-              {city.name}
+          <option value="">{copy.auto}</option>
+          {options.map((option) => (
+            <option key={option.code} value={option.code}>
+              {option.label}
             </option>
           ))}
         </select>

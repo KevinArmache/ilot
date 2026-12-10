@@ -16,19 +16,18 @@ import { checkPseudonym } from './pseudonym.js';
 // premier arrivé au score passe devant.
 // Un classement public ne montre que les joueurs qui ont donné leur accord, sans exclusion ni
 // suspension. Aucune réponse ne contient de montant, de nom réel ni de numéro : rang, pseudonyme
-// (ou prénom entre amis), ville si le joueur l'accepte, score et de quoi dessiner l'île.
+// (ou prénom entre amis), pays (hors classement d'un pays), score et de quoi dessiner l'île.
 
 /** @typedef {import('../transaction.js').Db} Db */
 /** @typedef {'streak' | 'month' | 'island'} Board */
 /**
- * @typedef {{ kind: 'africa' } | { kind: 'country', code: string } | { kind: 'city', id: string }
- *   | { kind: 'friends' }} Scope
+ * @typedef {{ kind: 'africa' } | { kind: 'country', code: string } | { kind: 'friends' }} Scope
  */
 /**
  * @typedef {object} LeaderboardRow
  * @property {number} rank
  * @property {string} name pseudonyme, ou prénom dans le classement entre amis
- * @property {string | null} city
+ * @property {string | null} country code du pays du joueur (null dans le classement d'un pays)
  * @property {number} score semaines, petits paliers du mois ou grands paliers
  * @property {{ seed: number, bigCount: number, level: string, extraFloors: number }} island
  * @property {boolean} me
@@ -47,7 +46,7 @@ export const BOARDS = /** @type {const} */ (['streak', 'month', 'island']);
 const MAX_DRAWN = 100_000;
 
 export class LeaderboardError extends Error {
-  /** @param {'no_profile' | 'taken' | import('./pseudonym.js').PseudonymProblem | 'city'} code */
+  /** @param {'no_profile' | 'taken' | import('./pseudonym.js').PseudonymProblem} code */
   constructor(code) {
     super(code);
     this.name = 'LeaderboardError';
@@ -66,7 +65,6 @@ function audience(scope, viewerId) {
       UNION SELECT "userAId" FROM "friendship" WHERE "userBId" = ${viewerId}))`;
   }
   if (scope.kind === 'country') return Prisma.sql`(p."countryCode" = ${scope.code})`;
-  if (scope.kind === 'city') return Prisma.sql`(p."cityId" = ${scope.id})`;
   return Prisma.sql`true`;
 }
 
@@ -92,7 +90,7 @@ function listed(scope) {
 function players(scope, viewerId, nowIso) {
   const inScope = audience(scope, viewerId);
   return Prisma.sql`
-    SELECT p."userId", p."pseudonym", p."legalName", p."leaderboardShowCity", ci."name" AS "cityName",
+    SELECT p."userId", p."pseudonym", p."legalName", p."countryCode",
            co."timeZone", cu."decimals", i."bigCount", i."record", i."seed",
            (${listed(scope)}) AS "listed",
            (${inScope}) AS "inScope",
@@ -102,7 +100,6 @@ function players(scope, viewerId, nowIso) {
     JOIN "island" i ON i."userId" = p."userId"
     JOIN "country" co ON co."code" = p."countryCode"
     JOIN "currency" cu ON cu."code" = i."currencyCode"
-    LEFT JOIN "city" ci ON ci."id" = p."cityId"
     WHERE ${inScope} OR p."userId" = ${viewerId}`;
 }
 
@@ -178,7 +175,7 @@ export async function getLeaderboard({ viewerId, board, scope, now = new Date(),
   if (!BOARDS.includes(board)) throw new TypeError(`unknown board ${board}`);
   const nowIso = now.toISOString();
   const [usd, levels] = await Promise.all([getUsdAmounts({ db }), getHouseLevels({ db })]);
-  /** @type {{ kind: string, rank: bigint, pseudonym: string, legalName: string, cityName: string | null, leaderboardShowCity: boolean, score: bigint, seed: number, record: bigint, bigCount: number, listed: boolean, isViewer: boolean }[]} */
+  /** @type {{ kind: string, rank: bigint, pseudonym: string, legalName: string, countryCode: string, score: bigint, seed: number, record: bigint, bigCount: number, listed: boolean, isViewer: boolean }[]} */
   const rows = await db.$queryRaw`
     WITH players AS (${players(scope, viewerId, nowIso)}),
     scores AS (${scores(board, nowIso, usd.streakMinDeposit)}),
@@ -193,7 +190,7 @@ export async function getLeaderboard({ viewerId, board, scope, now = new Date(),
                     AND (r."score" > s."score" OR (r."score" = s."score" AND r."reachedAt" < s."reachedAt"))) AS "wouldBe"
       FROM scores s WHERE s."userId" = ${viewerId} AND s."inScope"
     )
-    SELECT 'row' AS "kind", r."rank", r."pseudonym", r."legalName", r."cityName", r."leaderboardShowCity",
+    SELECT 'row' AS "kind", r."rank", r."pseudonym", r."legalName", r."countryCode",
            r."score", r."seed", r."record", r."bigCount", r."listed", (r."userId" = ${viewerId}) AS "isViewer"
     FROM ranked r LEFT JOIN viewer v ON true
     WHERE r."rank" <= ${limit}
@@ -201,7 +198,7 @@ export async function getLeaderboard({ viewerId, board, scope, now = new Date(),
                                        AND coalesce(v."ownRank", v."wouldBe") + (CASE WHEN v."ownRank" IS NULL THEN 0 ELSE 1 END))
     UNION ALL
     SELECT 'viewer', CASE WHEN v."score" > 0 THEN coalesce(v."ownRank", v."wouldBe") END, v."pseudonym", v."legalName",
-           v."cityName", v."leaderboardShowCity", v."score", v."seed", v."record", v."bigCount", v."listed", true
+           v."countryCode", v."score", v."seed", v."record", v."bigCount", v."listed", true
     FROM viewer v
     ORDER BY "kind", "rank"`;
 
@@ -226,7 +223,7 @@ export async function getLeaderboard({ viewerId, board, scope, now = new Date(),
       .map((row) => ({
         rank: Number(row.rank),
         name: friends ? firstName(row.legalName) : row.pseudonym,
-        city: !friends && row.leaderboardShowCity ? row.cityName : null,
+        country: scope.kind === 'country' ? null : row.countryCode,
         score: Number(row.score),
         island: islandOf(row),
         me: row.isViewer,
@@ -254,25 +251,20 @@ export function firstName(legalName) {
  * Accord (ou retrait) pour les classements publics, choisi par le joueur lui-même : une ligne
  * ajoutée à l'historique ; la base met le profil à jour. Sans effet si rien ne change.
  *
- * @param {{ userId: string, grant: boolean, showCity?: boolean, headers?: Pick<Headers, 'get'> }} input
+ * @param {{ userId: string, grant: boolean, headers?: Pick<Headers, 'get'> }} input
  * @param {{ db?: Db }} [options]
  */
-export async function setLeaderboardConsent({ userId, grant, showCity = false, headers }, { db = prisma } = {}) {
-  const profile = await db.playerProfile.findUnique({
-    where: { userId },
-    select: { leaderboardPublic: true, leaderboardShowCity: true },
-  });
+export async function setLeaderboardConsent({ userId, grant, headers }, { db = prisma } = {}) {
+  const profile = await db.playerProfile.findUnique({ where: { userId }, select: { leaderboardPublic: true } });
   if (!profile) throw new LeaderboardError('no_profile');
-  const wantedCity = grant && showCity;
-  if (profile.leaderboardPublic === grant && profile.leaderboardShowCity === wantedCity) return { changed: false };
+  if (profile.leaderboardPublic === grant) return { changed: false };
   const action = grant ? 'GRANTED' : 'REVOKED';
-  await db.leaderboardConsent.create({ data: { id: randomUUID(), userId, action, showCity: wantedCity } });
+  await db.leaderboardConsent.create({ data: { id: randomUUID(), userId, action } });
   await recordAudit(db, {
     actorId: userId,
     action: grant ? 'leaderboard.consent.granted' : 'leaderboard.consent.revoked',
     targetType: 'user',
     targetId: userId,
-    data: { showCity: wantedCity },
     headers,
   });
   return { changed: true };
@@ -316,18 +308,3 @@ export async function setPseudonym({ userId, pseudonym, headers }, { db = prisma
   }
 }
 
-/**
- * Ville du joueur (facultative), dans son pays.
- *
- * @param {{ userId: string, cityId: string | null }} input
- * @param {{ db?: Db }} [options]
- */
-export async function setCity({ userId, cityId }, { db = prisma } = {}) {
-  const profile = await db.playerProfile.findUnique({ where: { userId }, select: { countryCode: true } });
-  if (!profile) throw new LeaderboardError('no_profile');
-  if (cityId) {
-    const city = await db.city.findUnique({ where: { id: cityId }, select: { countryCode: true } });
-    if (city?.countryCode !== profile.countryCode) throw new LeaderboardError('city');
-  }
-  await db.playerProfile.update({ where: { userId }, data: { cityId }, select: { userId: true } });
-}

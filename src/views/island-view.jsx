@@ -33,7 +33,7 @@ import { Button, buttonClasses } from '@/components/ui/button';
  *     available: string,
  *     copy: import('@/components/shop/shop-panel').ShopPanelCopy,
  *   } | null,
- *   leaderboards: { intlLocale: string, hasCity: boolean },
+ *   leaderboards: { intlLocale: string },
  * }} props
  */
 export function IslandView({

@@ -308,6 +308,7 @@
     "metaTitle": "Mon île",
     "greeting": "Bonjour {name}",
     "equivalent": "soit environ {amount}",
+    "onAccount": "sur ton compte : {amount}",
     "balanceTitle": "Ton épargne",
     "available": "Disponible",
     "locked": "Bloqué",
@@ -368,8 +369,6 @@
       "close": "Fermer",
       "rotateLeft": "Tourner la vue vers la gauche",
       "rotateRight": "Tourner la vue vers la droite",
-      "qualityHigh": "Qualité haute (touche pour passer en qualité légère)",
-      "qualityLight": "Qualité légère (touche pour passer en qualité haute)",
       "full": "Plus de place libre pour l’instant : ton île s’agrandit au prochain grand palier.",
       "kinds": {
         "palm": "Palmier",
@@ -433,6 +432,7 @@
       "empty": "Saisis un montant pour voir le détail.",
       "pays": "Tu paies",
       "credited": "Arrive sur ton île",
+      "equivalent": "Soit environ",
       "debited": "Retiré de ton solde",
       "sent": "Envoyé sur ton mobile money",
       "fee": "Frais Îlot ({rate})",
@@ -717,8 +717,7 @@
     "scopesLabel": "Zone du classement",
     "scopes": {
       "africa": "Afrique",
-      "country": "Mon pays",
-      "city": "Ma ville"
+      "country": "Mon pays"
     },
     "boardsLabel": "Score entre amis",
     "hints": {
@@ -760,8 +759,6 @@
     "empty": "Personne ici pour l’instant.",
     "emptyFriends": "Invite des amis pour vous comparer, sans jamais montrer d’argent.",
     "addFriends": "Inviter un ami",
-    "noCity": "Choisis ta ville dans ton compte pour voir ce classement.",
-    "chooseCity": "Choisir ma ville",
     "loading": "Chargement du classement…",
     "error": "Le classement n’a pas pu s’afficher. Réessaie dans un instant.",
     "tooMany": "Trop de demandes. Attends une minute puis réessaie.",
@@ -787,20 +784,14 @@
       "Ton pseudonyme : {pseudonym}",
       "Une image fixe de ton île, sans visite possible",
       "Ton score : semaines d’affilée, paliers du mois ou niveau de l’île",
-      "Ta ville, seulement si tu le choisis"
+      "Ton pays"
     ],
     "hiddenTitle": "Ce qui reste privé",
     "hidden": ["Tes montants : solde, record, dépôts et retraits", "Ton nom et ton numéro mobile money"],
-    "showCity": "Afficher aussi ma ville ({city})",
-    "noCity": "Tu n’as pas choisi de ville : elle ne sera pas affichée.",
     "grant": "J’accepte d’apparaître",
     "pending": "Enregistrement…",
     "grantedTitle": "Tu apparais dans les classements publics.",
     "granted": "Tu peux retirer ton accord quand tu veux : tu disparais aussitôt des classements publics.",
-    "cityShown": "Ta ville est affichée.",
-    "cityHidden": "Ta ville n’est pas affichée.",
-    "showCityAction": "Afficher ma ville",
-    "hideCityAction": "Masquer ma ville",
     "revoke": "Ne plus apparaître",
     "revoked": "C’est fait : tu n’apparais plus dans les classements publics. Tu vois toujours ta place, et personne d’autre ne la voit.",
     "friendsNote": "Le classement entre amis ne dépend pas de cet accord : il montre ton prénom à tes amis seulement.",
@@ -813,12 +804,11 @@
   "myAccount": {
     "metaTitle": "Mon compte",
     "title": "Mon compte",
-    "lead": "Ton pseudonyme, ta ville, ton accord pour les classements et tes amis.",
+    "lead": "Ton pseudonyme, ton pays, ta monnaie d’affichage, ton accord pour les classements et tes amis.",
     "open": "Mon compte",
     "profile": {
       "title": "Profil",
       "name": "Nom complet",
-      "currency": "Monnaie et pays",
       "number": "Numéro mobile money"
     },
     "pseudonym": {
@@ -836,15 +826,20 @@
         "taken": "Ce pseudonyme est déjà pris. Choisis-en un autre."
       }
     },
-    "city": {
-      "title": "Ma ville",
-      "label": "Ville",
-      "none": "Je préfère ne pas le dire",
-      "hint": "Elle sert au classement « Ma ville ». Les autres ne la voient que si tu l’acceptes.",
-      "save": "Enregistrer",
-      "pending": "Enregistrement…",
-      "saved": "Ville enregistrée.",
-      "invalid": "Choisis une ville de ton pays."
+    "country": {
+      "title": "Mon pays",
+      "country": "Pays",
+      "currency": "Monnaie du compte",
+      "lead": "Ton classement local est celui de ton pays. Ton pays et la monnaie de ton compte sont fixés à l’inscription.",
+      "display": {
+        "label": "Monnaie d’affichage",
+        "auto": "Automatique : {currency}",
+        "hint": "Tes montants s’affichent dans cette monnaie, au taux du jour. Ton compte reste en {currency} : dépôts, retraits et achats se font dans cette monnaie.",
+        "save": "Enregistrer",
+        "pending": "Enregistrement…",
+        "saved": "Monnaie d’affichage enregistrée.",
+        "invalid": "Choisis une monnaie de la liste."
+      }
     },
     "consent": {
       "title": "Classements publics",

@@ -9,7 +9,7 @@ import { LeaderboardPanel } from '@/components/leaderboards/leaderboard-panel';
 import { ShopPanel } from '@/components/shop/shop-panel';
 import { buildableCells, createIsland } from '@/lib/island/terrain';
 import { cellKey } from '@/lib/island/placement';
-import { initialQuality, saveQuality, useIslandStore, webglSupported } from './store';
+import { initialQuality, useIslandStore, webglSupported } from './store';
 
 // L'île à l'écran : la scène 3D (chargée après la page, sans rendu serveur) et ses commandes :
 // poser un élément gagné ou acheté, déplacer un élément, tourner la vue, choisir la qualité,
@@ -32,8 +32,6 @@ import { initialQuality, saveQuality, useIslandStore, webglSupported } from './s
  * @property {string} close
  * @property {string} rotateLeft
  * @property {string} rotateRight
- * @property {string} qualityHigh
- * @property {string} qualityLight
  * @property {string} full
  * @property {string} placeShop
  * @property {Record<string, string>} kinds
@@ -108,7 +106,6 @@ const roundButton =
  *   leaderboards: {
  *     copy: import('@/components/leaderboards/leaderboard-panel').LeaderboardCopy,
  *     intlLocale: string,
- *     hasCity: boolean,
  *   },
  *   celebrateKey: string | null,
  *   copy: SceneCopy,
@@ -131,7 +128,6 @@ export function IslandGame({
   const rotation = useIslandStore((state) => state.rotation);
   const selectedId = useIslandStore((state) => state.selectedId);
   const panel = useIslandStore((state) => state.panel);
-  const quality = useIslandStore((state) => state.quality);
   const unsupported = useIslandStore((state) => state.unsupported);
   const [picker, setPicker] = useState(false);
   const [error, setError] = useState(/** @type {string | null} */ (null));
@@ -261,21 +257,6 @@ export function IslandGame({
             />
           </svg>
         </button>
-        {quality ? (
-          <button
-            type="button"
-            className={`${roundButton} text-[0.65rem] font-bold`}
-            aria-label={quality === 'high' ? copy.qualityHigh : copy.qualityLight}
-            aria-pressed={quality === 'high'}
-            onClick={() => {
-              const next = quality === 'high' ? 'light' : 'high';
-              saveQuality(next);
-              useIslandStore.getState().setQuality(next);
-            }}
-          >
-            {quality === 'high' ? 'HD' : 'SD'}
-          </button>
-        ) : null}
       </div>
 
       {/* Bas de l'écran : poser, déplacer, panneaux */}
@@ -406,7 +387,6 @@ export function IslandGame({
           <LeaderboardPanel
             copy={leaderboards.copy}
             intlLocale={leaderboards.intlLocale}
-            hasCity={leaderboards.hasCity}
             onClose={() => useIslandStore.getState().openPanel(null)}
           />
         ) : panel ? (

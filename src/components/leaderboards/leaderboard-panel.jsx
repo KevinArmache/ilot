@@ -5,21 +5,21 @@ import { useEffect, useState } from 'react';
 import { IslandThumb } from './island-thumb';
 
 // Classements (section 3.6) : panneau flottant par-dessus l'île, avec les quatre classements,
-// la zone (Afrique, pays, ville) et la place du joueur toujours en avant. Les données viennent
+// la zone (Afrique ou pays) et la place du joueur toujours en avant. Les données viennent
 // de /api/leaderboards, sans aucun montant.
 
 /** @typedef {typeof import('@/i18n/translations/fr.json')['leaderboards']} LeaderboardCopy */
 /** @typedef {'streak' | 'month' | 'island'} Board */
-/** @typedef {'africa' | 'country' | 'city'} Area */
+/** @typedef {'africa' | 'country'} Area */
 /** @typedef {Board | 'friends'} Tab */
 /**
  * @typedef {{ key: string, status: 'ok', data: import('@/lib/leaderboards/service').Leaderboard, gained: number }
- *   | { key: string, status: 'error' | 'too_many' | 'no_city' }} Result
+ *   | { key: string, status: 'error' | 'too_many' }} Result
  */
 
 const TABS = /** @type {const} */ (['streak', 'month', 'island', 'friends']);
 const BOARDS = /** @type {const} */ (['streak', 'month', 'island']);
-const AREAS = /** @type {const} */ (['africa', 'country', 'city']);
+const AREAS = /** @type {const} */ (['africa', 'country']);
 const RANKS_KEY = 'ilot-ranks';
 
 /**
@@ -89,11 +89,10 @@ function Choice({ label, options, value, names, onChange, small = false }) {
  * @param {{
  *   copy: LeaderboardCopy,
  *   intlLocale: string,
- *   hasCity: boolean,
  *   onClose: () => void,
  * }} props
  */
-export function LeaderboardPanel({ copy, intlLocale, hasCity, onClose }) {
+export function LeaderboardPanel({ copy, intlLocale, onClose }) {
   const [tab, setTab] = useState(/** @type {Tab} */ ('streak'));
   const [area, setArea] = useState(/** @type {Area} */ ('africa'));
   const [friendsBoard, setFriendsBoard] = useState(/** @type {Board} */ ('streak'));
@@ -106,12 +105,10 @@ export function LeaderboardPanel({ copy, intlLocale, hasCity, onClose }) {
   const current = result?.key === key ? result : null;
 
   useEffect(() => {
-    if (scope === 'city' && !hasCity) return undefined;
     const controller = new AbortController();
     fetch(`/api/leaderboards?board=${board}&scope=${scope}`, { signal: controller.signal, cache: 'no-store' })
       .then(async (response) => {
         if (response.status === 429) return setResult({ key, status: 'too_many' });
-        if (response.status === 409) return setResult({ key, status: 'no_city' });
         if (!response.ok) return setResult({ key, status: 'error' });
         /** @type {import('@/lib/leaderboards/service').Leaderboard} */
         const data = await response.json();
@@ -123,18 +120,18 @@ export function LeaderboardPanel({ copy, intlLocale, hasCity, onClose }) {
         if (!controller.signal.aborted) setResult({ key, status: 'error' });
       });
     return () => controller.abort();
-  }, [board, scope, key, hasCity, attempt]);
+  }, [board, scope, key, attempt]);
 
   const ordinalRules = new Intl.PluralRules(intlLocale, { type: 'ordinal' });
   const countRules = new Intl.PluralRules(intlLocale);
   const numbers = new Intl.NumberFormat(intlLocale);
+  const regions = new Intl.DisplayNames([intlLocale], { type: 'region' });
   /** @param {number} rank */
   const ordinal = (rank) => fill(pick(copy.ordinal, ordinalRules.select(rank)), { rank: numbers.format(rank) });
   /** @param {number} score */
   const scoreLabel = (score) =>
     fill(pick(copy.units[board], countRules.select(score)), { count: numbers.format(score) });
 
-  const noCity = (scope === 'city' && !hasCity) || current?.status === 'no_city';
   const viewer = current?.status === 'ok' ? current.data.viewer : null;
   const rows = current?.status === 'ok' ? current.data.rows : [];
 
@@ -171,16 +168,9 @@ export function LeaderboardPanel({ copy, intlLocale, hasCity, onClose }) {
         )}
       </header>
 
-      <div className="overflow-y-auto overscroll-contain p-4" aria-live="polite" aria-busy={!current && !noCity}>
+      <div className="overflow-y-auto overscroll-contain p-4" aria-live="polite" aria-busy={!current}>
         <p className="mb-3 text-xs text-mist">{copy.hints[board]}</p>
-        {noCity ? (
-          <div className="space-y-3 text-sm text-ink">
-            <p>{copy.noCity}</p>
-            <Link href="/account#city" className="font-semibold text-lagoon underline-offset-4 hover:underline">
-              {copy.chooseCity}
-            </Link>
-          </div>
-        ) : !current ? (
+        {!current ? (
           <p className="text-sm text-mist">{copy.loading}</p>
         ) : current.status !== 'ok' ? (
           <div role="alert" className="space-y-3 text-sm text-ink">
@@ -265,7 +255,9 @@ export function LeaderboardPanel({ copy, intlLocale, hasCity, onClose }) {
                             </span>
                           ) : null}
                         </span>
-                        {row.city ? <span className="block truncate text-xs text-mist">{row.city}</span> : null}
+                        {row.country ? (
+                          <span className="block truncate text-xs text-mist">{regions.of(row.country) ?? row.country}</span>
+                        ) : null}
                       </span>
                       <span className="shrink-0 text-right text-xs font-semibold text-ink tabular-nums">
                         {scoreLabel(row.score)}

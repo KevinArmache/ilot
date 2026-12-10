@@ -233,9 +233,10 @@ Règles qui en découlent :
 - **Scène** (`src/components/island/`) : three.js et React Three Fiber, chargés après la page.
   Caméra isométrique (glisser, pincer, molette, quarts de tour), terrain et objets dessinés par
   le code (couleurs de sommets, aucune texture ni modèle à télécharger), éléments d'une même
-  sorte dessinés en un seul appel, jour et nuit selon l'heure du téléphone.
-- **Deux qualités** : haute (ombres douces, vagues) ou légère, choisie selon l'appareil puis
-  gardée sur le téléphone ; passage automatique en légère sous 24 images/s. Sans WebGL ou sans
+  sorte dessinés en un seul appel, jour et nuit selon l'heure du téléphone (nuit claire : ciel
+  bleu soir et lune forte, l'île reste lisible).
+- **Deux qualités**, sans bouton : haute (ombres douces, vagues) ou légère, choisie par l'app
+  selon l'appareil ; passage automatique en légère sous 24 images/s, gardé sur le téléphone. Sans WebGL ou sans
   carte graphique (rendu logiciel), un message remplace la scène et le reste de l'écran marche.
 - **Poids** : le parcours de bout en bout vérifie moins de 3 Mo téléchargés avant le premier
   affichage de l'île (environ 1,3 Mo mesuré).
@@ -270,18 +271,22 @@ Règles qui en découlent :
   réglage `leaderboards.streakMinDeposit`), petits paliers franchis depuis le 1er du mois
   (nouveaux records seulement) et grands paliers (niveau de l'île). Semaines et mois suivent
   l'heure du pays de chaque joueur. Égalité : le premier arrivé au score passe devant.
-- **Quatre classements**, pour l'Afrique, le pays ou la ville, plus « Entre amis » avec les
-  trois scores. Panneau « Classement » sur l'île (`src/components/leaderboards/`), données lues
-  sur `GET /api/leaderboards` : rang, pseudonyme (prénom entre amis), ville si le joueur l'accepte,
-  score et miniature de l'île. **Jamais de montant, de nom complet ni de numéro** (vérifié par
+- **Quatre classements**, pour l'Afrique ou le pays, plus « Entre amis » avec les trois scores.
+  Panneau « Classement » sur l'île (`src/components/leaderboards/`), données lues sur
+  `GET /api/leaderboards` : rang, pseudonyme (prénom entre amis), pays (sauf dans le classement
+  d'un pays), score et miniature de l'île. **Jamais de montant, de nom complet ni de numéro** (vérifié par
   les tests en base et par le parcours e2e).
 - **Accord** (`/leaderboards/consent`) : désactivé pour tout nouveau compte. L'écran dit ce qui
-  sera visible, puis « J'accepte d'apparaître » ; la ville est une case jamais cochée d'avance.
+  sera visible, puis « J'accepte d'apparaître ».
   Le retrait se fait en un geste. Chaque accord et chaque retrait sont gardés dans
   `leaderboard_consent` (table en ajout seul) ; la base refuse toute autre façon de rendre un
   profil public. Sans accord, le joueur voit sa place pour lui seul (« Tu serais 12ᵉ »).
 - **Compte** (`/account`) : pseudonyme (3 à 24 caractères, jamais 5 chiffres de suite, mots
-  refusés dans `leaderboards.blockedWords`), ville, accord et amis.
+  refusés dans `leaderboards.blockedWords`), pays, monnaie d'affichage, accord et amis.
+- **Monnaie d'affichage** (`playerProfile.displayCurrencyCode`, vide : celle du pays) : l'île et
+  le coffre-fort montrent les montants dans la monnaie choisie, au taux du jour
+  (`src/lib/display-money.js`). Le compte garde sa monnaie : dépôts, retraits, blocages et achats
+  s'y font, et le montant exact reste affiché à côté.
 - **Amis** : lien à usage unique valable 7 jours (`friends.inviteHours`), seule son empreinte
   est gardée. Celui qui l'ouvre sans session se connecte et revient sur le lien
   (`/sign-in?next=`, limité aux liens d'ami). Chacun peut retirer l'amitié ; 200 amis au plus

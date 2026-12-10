@@ -308,6 +308,7 @@
     "metaTitle": "My island",
     "greeting": "Hello {name}",
     "equivalent": "about {amount}",
+    "onAccount": "on your account: {amount}",
     "balanceTitle": "Your savings",
     "available": "Available",
     "locked": "Locked",
@@ -368,8 +369,6 @@
       "close": "Close",
       "rotateLeft": "Rotate the view to the left",
       "rotateRight": "Rotate the view to the right",
-      "qualityHigh": "High quality (tap for light quality)",
-      "qualityLight": "Light quality (tap for high quality)",
       "full": "No free space for now: your island grows at the next big milestone.",
       "kinds": {
         "palm": "Palm tree",
@@ -433,6 +432,7 @@
       "empty": "Enter an amount to see the details.",
       "pays": "You pay",
       "credited": "Reaches your island",
+      "equivalent": "That is about",
       "debited": "Taken from your balance",
       "sent": "Sent to your mobile money",
       "fee": "Îlot fee ({rate})",
@@ -717,8 +717,7 @@
     "scopesLabel": "Ranking area",
     "scopes": {
       "africa": "Africa",
-      "country": "My country",
-      "city": "My city"
+      "country": "My country"
     },
     "boardsLabel": "Score among friends",
     "hints": {
@@ -760,8 +759,6 @@
     "empty": "Nobody here yet.",
     "emptyFriends": "Invite friends to compare, without ever showing money.",
     "addFriends": "Invite a friend",
-    "noCity": "Choose your city in your account to see this ranking.",
-    "chooseCity": "Choose my city",
     "loading": "Loading the ranking…",
     "error": "The ranking could not be shown. Try again in a moment.",
     "tooMany": "Too many requests. Wait a minute, then try again.",
@@ -787,20 +784,14 @@
       "Your nickname: {pseudonym}",
       "A still picture of your island, which nobody can visit",
       "Your score: weeks in a row, milestones this month or island level",
-      "Your city, only if you choose so"
+      "Your country"
     ],
     "hiddenTitle": "What stays private",
     "hidden": ["Your amounts: balance, record, deposits and withdrawals", "Your name and your mobile money number"],
-    "showCity": "Also show my city ({city})",
-    "noCity": "You have not chosen a city: none will be shown.",
     "grant": "I agree to appear",
     "pending": "Saving…",
     "grantedTitle": "You appear in the public rankings.",
     "granted": "You can withdraw your consent at any time: you disappear from the public rankings at once.",
-    "cityShown": "Your city is shown.",
-    "cityHidden": "Your city is not shown.",
-    "showCityAction": "Show my city",
-    "hideCityAction": "Hide my city",
     "revoke": "Stop appearing",
     "revoked": "Done: you no longer appear in the public rankings. You still see your place, just for you.",
     "friendsNote": "The friends ranking does not depend on this consent: it shows your first name to your friends only.",
@@ -813,12 +804,11 @@
   "myAccount": {
     "metaTitle": "My account",
     "title": "My account",
-    "lead": "Your nickname, your city, your consent for the rankings and your friends.",
+    "lead": "Your nickname, your country, your display currency, your consent for the rankings and your friends.",
     "open": "My account",
     "profile": {
       "title": "Profile",
       "name": "Full name",
-      "currency": "Currency and country",
       "number": "Mobile money number"
     },
     "pseudonym": {
@@ -836,15 +826,20 @@
         "taken": "This nickname is already taken. Choose another one."
       }
     },
-    "city": {
-      "title": "My city",
-      "label": "City",
-      "none": "I prefer not to say",
-      "hint": "It is used for the “My city” ranking. Others only see it if you agree.",
-      "save": "Save",
-      "pending": "Saving…",
-      "saved": "City saved.",
-      "invalid": "Choose a city in your country."
+    "country": {
+      "title": "My country",
+      "country": "Country",
+      "currency": "Account currency",
+      "lead": "Your local ranking is your country’s. Your country and your account currency are set when you sign up.",
+      "display": {
+        "label": "Display currency",
+        "auto": "Automatic: {currency}",
+        "hint": "Your amounts are shown in this currency, at today’s rate. Your account stays in {currency}: deposits, withdrawals and purchases are made in that currency.",
+        "save": "Save",
+        "pending": "Saving…",
+        "saved": "Display currency saved.",
+        "invalid": "Choose a currency from the list."
+      }
     },
     "consent": {
       "title": "Public rankings",

@@ -71,7 +71,9 @@ export const useIslandStore = create(
   }),
 );
 
-const QUALITY_KEY = 'ilot-quality';
+// Qualité choisie par l'app seule (plus de bouton depuis le 2026-12-10) : nouvelle clé, pour
+// qu'un ancien choix manuel ne la fige pas.
+const QUALITY_KEY = 'ilot-quality-auto';
 
 /**
  * Le navigateur sait-il dessiner en 3D avec la carte graphique ? Sans WebGL, ou avec un rendu
@@ -93,8 +95,8 @@ export function webglSupported() {
 }
 
 /**
- * Qualité choisie par le joueur, sinon déduite de l'appareil : « légère » pour les téléphones
- * modestes (peu de mémoire ou de cœurs) et en mode économie de données.
+ * Qualité déduite de l'appareil : « légère » pour les téléphones modestes (peu de mémoire ou de
+ * cœurs) et en mode économie de données, ou après une île trop lente sur cet appareil.
  *
  * @returns {Quality}
  */

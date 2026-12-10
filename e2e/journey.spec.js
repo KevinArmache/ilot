@@ -190,7 +190,7 @@ test('un joueur accepte d’apparaître au classement, invite un ami, puis retir
     expect(text).not.toMatch(/30000|30600|FC|Mbuyi|812345678|legalName|record|amount|balance/i);
     const body = JSON.parse(text);
     for (const row of body.rows) {
-      expect(Object.keys(row).sort()).toEqual(['city', 'island', 'me', 'name', 'rank', 'score']);
+      expect(Object.keys(row).sort()).toEqual(['country', 'island', 'me', 'name', 'rank', 'score']);
       expect(Object.keys(row.island).sort()).toEqual(['bigCount', 'extraFloors', 'level', 'seed']);
     }
   }

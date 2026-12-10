@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import { requireProfile } from '@/lib/dal';
 import { fillTemplate } from '@/lib/email';
-import { prisma } from '@/lib/prisma';
 import { ConsentPanel } from '@/components/leaderboards/consent-panel';
 import { PaymentScreen } from '@/views/payment-screen';
 import { getLocale } from '@/i18n/server';
@@ -17,10 +16,7 @@ export async function generateMetadata() {
 
 export default async function LeaderboardConsentPage() {
   const { profile } = await requireProfile();
-  const [t, city] = await Promise.all([
-    loadTranslations(await getLocale()),
-    profile.cityId ? prisma.city.findUnique({ where: { id: profile.cityId }, select: { name: true } }) : null,
-  ]);
+  const t = await loadTranslations(await getLocale());
   const copy = t.consent;
 
   return (
@@ -59,12 +55,7 @@ export default async function LeaderboardConsentPage() {
       </div>
 
       <div className="mt-8 border-t border-line pt-6">
-        <ConsentPanel
-          granted={profile.leaderboardPublic}
-          showCity={profile.leaderboardShowCity}
-          city={city?.name ?? null}
-          copy={copy}
-        />
+        <ConsentPanel granted={profile.leaderboardPublic} copy={copy} />
       </div>
 
       <div className="mt-6 space-y-2 text-sm text-mist">

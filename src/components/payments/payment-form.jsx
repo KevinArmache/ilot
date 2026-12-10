@@ -23,6 +23,7 @@ import { intlLocales } from '@/i18n/config';
  * @property {string} empty
  * @property {string} pays
  * @property {string} credited
+ * @property {string} equivalent
  * @property {string} debited
  * @property {string} sent
  * @property {string} fee
@@ -51,6 +52,7 @@ import { intlLocales } from '@/i18n/config';
  *   limits: import('@/lib/payments/quote').PaymentLimits,
  *   units: Record<string, import('@/lib/payments/summary').RatedDisplay>,
  *   payCurrency: string,
+ *   displayCurrency: string,
  *   networks: import('@/lib/payments/screen').NetworkOption[],
  *   defaultNetwork: string | null,
  *   idempotencyKey: string,
@@ -59,6 +61,7 @@ import { intlLocales } from '@/i18n/config';
  * }} props
  *   units : monnaie du compte et monnaie du pays, avec leurs taux du jour
  *   payCurrency : monnaie du mobile money sans opérateur choisi (celle du pays)
+ *   displayCurrency : monnaie dans laquelle le joueur voit ses montants
  */
 export function PaymentForm({
   kind,
@@ -68,6 +71,7 @@ export function PaymentForm({
   limits,
   units,
   payCurrency,
+  displayCurrency,
   networks,
   defaultNetwork,
   idempotencyKey,
@@ -110,6 +114,7 @@ export function PaymentForm({
           pay,
           payAmount,
           operatorFee,
+          display: units[displayCurrency] ?? null,
           locale,
         },
         { ...copy, fee: copy.fee.replace('{rate}', rate) },

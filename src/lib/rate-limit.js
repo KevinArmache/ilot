@@ -36,7 +36,7 @@ export const RATE_LIMITS = {
   shopUser: { tokens: 10, window: '1 m' },
   // Lecture des classements (changement d'onglet ou de filtre).
   leaderboardUser: { tokens: 60, window: '1 m' },
-  // Compte : pseudonyme, ville, accord pour les classements, liens et liste d'amis.
+  // Compte : pseudonyme, monnaie d'affichage, accord pour les classements, liens et liste d'amis.
   accountUser: { tokens: 20, window: '1 m' },
   // Abonnement aux notifications d'un appareil.
   pushUser: { tokens: 10, window: '1 m' },

@@ -4,31 +4,26 @@ import { headers } from 'next/headers';
 import { refresh } from 'next/cache';
 import { requireProfile } from '@/lib/dal';
 import { consumeRateLimit } from '@/lib/rate-limit';
-import { LeaderboardError, setCity, setLeaderboardConsent, setPseudonym } from '@/lib/leaderboards/service';
+import { LeaderboardError, setLeaderboardConsent, setPseudonym } from '@/lib/leaderboards/service';
 import { getLocale } from '@/i18n/server';
 import { loadTranslations } from '@/i18n/translations';
 
-// Classements (section 3.6) : accord pour apparaître, pseudonyme et ville, choisis par le
-// joueur lui-même. Aucun administrateur ne passe par ici.
+// Classements (section 3.6) : accord pour apparaître et pseudonyme, choisis par le joueur
+// lui-même. Aucun administrateur ne passe par ici.
 
 /** @typedef {{ error?: string, notice?: string, value?: string }} LeaderboardFormState */
-
-const CITY_PATTERN = /^[A-Z]{2}-[a-z0-9-]{1,60}$/;
 
 /**
  * Accord pour les classements publics (une action explicite, jamais par défaut).
  *
  * @param {LeaderboardFormState | null} _previousState
- * @param {FormData} formData `showCity` (case cochée)
  * @returns {Promise<LeaderboardFormState>}
  */
-export async function grantConsentAction(_previousState, formData) {
-  const { session, profile } = await requireProfile();
+export async function grantConsentAction(_previousState) {
+  const { session } = await requireProfile();
   const t = (await loadTranslations(await getLocale())).consent;
   if (!(await consumeRateLimit('accountUser', session.user.id))) return { error: t.errors.tooMany };
-  // La ville n'est affichée que si le joueur en a choisi une et coche la case.
-  const showCity = Boolean(profile.cityId) && formData.get('showCity') === 'on';
-  await setLeaderboardConsent({ userId: session.user.id, grant: true, showCity, headers: await headers() });
+  await setLeaderboardConsent({ userId: session.user.id, grant: true, headers: await headers() });
   refresh();
   return {};
 }
@@ -72,25 +67,3 @@ export async function savePseudonymAction(_previousState, formData) {
   return { notice: t.pseudonym.saved };
 }
 
-/**
- * Ville du joueur, dans son pays (ou aucune).
- *
- * @param {LeaderboardFormState | null} _previousState
- * @param {FormData} formData `cityId` (vide : aucune ville)
- * @returns {Promise<LeaderboardFormState>}
- */
-export async function saveCityAction(_previousState, formData) {
-  const { session } = await requireProfile();
-  const t = (await loadTranslations(await getLocale())).myAccount;
-  const value = String(formData.get('cityId') ?? '');
-  if (value && !CITY_PATTERN.test(value)) return { error: t.city.invalid };
-  if (!(await consumeRateLimit('accountUser', session.user.id))) return { error: t.errors.tooMany };
-  try {
-    await setCity({ userId: session.user.id, cityId: value || null });
-  } catch (error) {
-    if (error instanceof LeaderboardError) return { error: t.city.invalid };
-    throw error;
-  }
-  refresh();
-  return { notice: t.city.saved };
-}

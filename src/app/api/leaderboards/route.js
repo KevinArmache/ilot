@@ -8,7 +8,7 @@ import { consumeRateLimit } from '@/lib/rate-limit';
 // se garde dans aucun cache partagé.
 
 const BOARDS = new Set(['streak', 'month', 'island']);
-const SCOPES = new Set(['africa', 'country', 'city', 'friends']);
+const SCOPES = new Set(['africa', 'country', 'friends']);
 const PRIVATE = { 'Cache-Control': 'private, no-store' };
 
 /**
@@ -25,7 +25,7 @@ export async function GET(request) {
   if (!session) return reply({ error: 'unauthorized' }, 401);
   const profile = await prisma.playerProfile.findUnique({
     where: { userId: session.user.id },
-    select: { countryCode: true, cityId: true },
+    select: { countryCode: true },
   });
   if (!profile) return reply({ error: 'no_profile' }, 403);
 
@@ -33,18 +33,15 @@ export async function GET(request) {
   const board = params.get('board') ?? '';
   const scopeKind = params.get('scope') ?? '';
   if (!BOARDS.has(board) || !SCOPES.has(scopeKind)) return reply({ error: 'invalid' }, 400);
-  if (scopeKind === 'city' && !profile.cityId) return reply({ error: 'no_city' }, 409);
   if (!(await consumeRateLimit('leaderboardUser', session.user.id))) return reply({ error: 'too_many' }, 429);
 
   /** @type {import('@/lib/leaderboards/service').Scope} */
   const scope =
     scopeKind === 'country'
       ? { kind: 'country', code: profile.countryCode }
-      : scopeKind === 'city'
-        ? { kind: 'city', id: /** @type {string} */ (profile.cityId) }
-        : scopeKind === 'friends'
-          ? { kind: 'friends' }
-          : { kind: 'africa' };
+      : scopeKind === 'friends'
+        ? { kind: 'friends' }
+        : { kind: 'africa' };
   const leaderboard = await getLeaderboard({
     viewerId: session.user.id,
     board: /** @type {import('@/lib/leaderboards/service').Board} */ (board),

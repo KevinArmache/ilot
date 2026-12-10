@@ -252,7 +252,9 @@ model Currency {
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
   countries      Country[]
-  profiles       PlayerProfile[]
+  profiles       PlayerProfile[]  @relation("AccountCurrency")
+  /// Profils qui affichent leurs montants dans cette monnaie
+  shownTo        PlayerProfile[]  @relation("DisplayCurrency")
   islands        Island[]
   vaultLocks     VaultLock[]
   shopPrices     ShopItemPrice[]
@@ -330,7 +332,6 @@ model Country {
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @updatedAt
   profiles         PlayerProfile[]
-  cities           City[]
   networks         PaymentNetwork[]
 
   @@map("country")
@@ -344,7 +345,10 @@ model PlayerProfile {
   country             Country         @relation(fields: [countryCode], references: [code], onDelete: Restrict, onUpdate: Restrict)
   /// Monnaie du compte : celle du pays ou USD (D12)
   currencyCode        String          @db.Char(3)
-  currency            Currency        @relation(fields: [currencyCode], references: [code], onDelete: Restrict, onUpdate: Restrict)
+  currency            Currency        @relation("AccountCurrency", fields: [currencyCode], references: [code], onDelete: Restrict, onUpdate: Restrict)
+  /// Monnaie dans laquelle le joueur voit ses montants, au taux du jour (vide : celle de son pays)
+  displayCurrencyCode String?         @db.Char(3)
+  displayCurrency     Currency?       @relation("DisplayCurrency", fields: [displayCurrencyCode], references: [code], onDelete: Restrict, onUpdate: Restrict)
   locale              String
   /// Nom et prénom tels que sur la pièce d'identité
   legalName           String
@@ -355,22 +359,16 @@ model PlayerProfile {
   network             PaymentNetwork? @relation(fields: [networkCode], references: [code], onDelete: Restrict, onUpdate: Restrict)
   /// 1 : e-mail confirmé, nom et numéro ; 2 : pièce d'identité et selfie
   kycLevel            Int             @default(1)
-  /// Ville choisie par le joueur (facultative) : classements par ville
-  cityId              String?
-  city                City?           @relation(fields: [cityId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   /// Pseudonyme des classements (D14) : généré au premier réglage, modifiable, jamais le nom réel
   pseudonym           String
   /// Pseudonyme en minuscules et sans accents : deux joueurs n'ont jamais le même
   pseudonymKey        String          @unique
   /// Accord pour les classements publics. Changé seulement par une ligne de leaderboardConsent
   leaderboardPublic   Boolean         @default(false)
-  /// Ville affichée à côté du pseudonyme (avec l'accord seulement)
-  leaderboardShowCity Boolean         @default(false)
   createdAt           DateTime        @default(now())
   updatedAt           DateTime        @updatedAt
 
   @@index([countryCode])
-  @@index([cityId])
   @@map("playerProfile")
 }
 
@@ -794,21 +792,6 @@ model GateEvent {
 // Classements et amis (J8, section 3.6)
 // ---------------------------------------------------------------------------------------------
 
-/// Ville d'un pays, proposée au joueur (classements par ville)
-model City {
-  /// Par exemple CD-kinshasa
-  id          String          @id
-  countryCode String          @db.Char(2)
-  country     Country         @relation(fields: [countryCode], references: [code], onDelete: Restrict, onUpdate: Restrict)
-  name        String
-  sortOrder   Int             @default(0)
-  createdAt   DateTime        @default(now())
-  profiles    PlayerProfile[]
-
-  @@unique([countryCode, name])
-  @@map("city")
-}
-
 enum LeaderboardConsentAction {
   GRANTED
   REVOKED
@@ -821,7 +804,7 @@ model LeaderboardConsent {
   userId    String
   user      User                     @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   action    LeaderboardConsentAction
-  /// Ville affichée à côté du pseudonyme
+  /// Ville affichée à côté du pseudonyme (historique : les villes ont été retirées le 2026-12-10)
   showCity  Boolean                  @default(false)
   createdAt DateTime                 @default(now())
 

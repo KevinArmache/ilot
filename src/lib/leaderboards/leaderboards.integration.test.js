@@ -10,7 +10,7 @@ import {
   readFriendInvite,
   removeFriend,
 } from '../friends/service.js';
-import { getLeaderboard, LeaderboardError, setCity, setLeaderboardConsent, setPseudonym } from './service.js';
+import { getLeaderboard, LeaderboardError, setLeaderboardConsent, setPseudonym } from './service.js';
 
 // Classements et amis (`pnpm test:db` sur PGlite). Joueurs en RDC (francs congolais, fuseau de
 // Kinshasa) : petit palier 10 000 FC, grand palier 100 000 FC. Chaque test tourne dans une
@@ -23,7 +23,7 @@ const BOARDS = /** @type {Board[]} */ (['streak', 'month', 'island']);
 const AFRICA = /** @type {const} */ ({ kind: 'africa' });
 
 /** @param {Tx} tx @param {string} userId */
-const grant = (tx, userId, showCity = false) => setLeaderboardConsent({ userId, grant: true, showCity }, { db: tx });
+const grant = (tx, userId) => setLeaderboardConsent({ userId, grant: true }, { db: tx });
 
 /**
  * Noms visibles dans un classement.
@@ -106,9 +106,9 @@ describe('accord pour les classements publics (D14)', () => {
       await grant(tx, other);
       const profile = await tx.playerProfile.findUniqueOrThrow({
         where: { userId },
-        select: { leaderboardPublic: true, leaderboardShowCity: true, pseudonym: true },
+        select: { leaderboardPublic: true, pseudonym: true },
       });
-      expect(profile).toMatchObject({ leaderboardPublic: false, leaderboardShowCity: false });
+      expect(profile).toMatchObject({ leaderboardPublic: false });
       for (const board of BOARDS) {
         const scopes = [AFRICA, { kind: 'country', code: 'CD' }];
         for (const scope of /** @type {import('./service.js').Scope[]} */ (scopes)) {
@@ -166,7 +166,7 @@ describe('accord pour les classements publics (D14)', () => {
       expect(
         await rejects(
           tx,
-          () => tx.$executeRaw`UPDATE "playerProfile" SET "leaderboardShowCity" = true WHERE "userId" = ${userId}`,
+          () => tx.$executeRaw`UPDATE "playerProfile" SET "leaderboardPublic" = false WHERE "userId" = ${userId}`,
         ),
       ).toMatch(/only through leaderboardConsent/);
       expect(
@@ -187,7 +187,7 @@ describe('aucun montant dans les classements publics', () => {
     await withPlayer(137_913n, async (tx, userId) => {
       const other = await createPlayer(tx);
       await deposit(tx, other, 254_681n);
-      await grant(tx, userId, true);
+      await grant(tx, userId);
       await grant(tx, other);
       const amounts = new Set(['137913', '254681', '140671', '259775', '137 913', '254 681']);
       const forbiddenKeys = [
@@ -315,41 +315,36 @@ describe('scores', () => {
       await grant(tx, userId);
       const result = await getLeaderboard({ viewerId: userId, board: 'island', scope: AFRICA }, { db: tx });
       expect(result.rows).toHaveLength(1);
-      expect(result.rows[0]).toMatchObject({ rank: 1, score: 3, me: true, city: null });
+      expect(result.rows[0]).toMatchObject({ rank: 1, score: 3, me: true, country: 'CD' });
       expect(result.rows[0].island).toMatchObject({ bigCount: 3, level: 'building', extraFloors: 0 });
     });
   });
 });
 
 describe('périmètres', () => {
-  it('par pays et par ville ; la ville n’est montrée qu’avec l’accord du joueur', async () => {
-    await withPlayer(220_000n, async (tx, kinshasa) => {
-      const goma = await createPlayer(tx);
-      await deposit(tx, goma, 110_000n);
-      await setCity({ userId: kinshasa, cityId: 'CD-kinshasa' }, { db: tx });
-      await setCity({ userId: goma, cityId: 'CD-goma' }, { db: tx });
-      await grant(tx, kinshasa, true);
-      await grant(tx, goma, false);
-      const city = await getLeaderboard(
-        { viewerId: goma, board: 'island', scope: { kind: 'city', id: 'CD-kinshasa' } },
-        { db: tx },
-      );
-      expect(city.rows.map((row) => [row.name, row.city])).toEqual([[await pseudonymOf(tx, kinshasa), 'Kinshasa']]);
+  it('par pays ; le pays du joueur n’apparaît que dans les classements qui mêlent les pays', async () => {
+    await withPlayer(220_000n, async (tx, first) => {
+      const second = await createPlayer(tx);
+      await deposit(tx, second, 110_000n);
+      await grant(tx, first);
+      await grant(tx, second);
+      const africa = await getLeaderboard({ viewerId: second, board: 'island', scope: AFRICA }, { db: tx });
+      expect(africa.rows.map((row) => [row.name, row.country])).toEqual([
+        [await pseudonymOf(tx, first), 'CD'],
+        [await pseudonymOf(tx, second), 'CD'],
+      ]);
       const country = await getLeaderboard(
-        { viewerId: goma, board: 'island', scope: { kind: 'country', code: 'CD' } },
+        { viewerId: second, board: 'island', scope: { kind: 'country', code: 'CD' } },
         { db: tx },
       );
-      expect(country.rows.map((row) => row.city)).toEqual(['Kinshasa', null]);
-      // Hors de sa ville, le joueur n'est ni classé ni placé.
-      expect(city.viewer).toBeNull();
-      expect(await names(tx, goma, 'island', { kind: 'country', code: 'CI' })).toEqual([]);
-      await expect(setCity({ userId: goma, cityId: 'CI-abidjan' }, { db: tx })).rejects.toMatchObject({ code: 'city' });
-      expect(
-        await rejects(
-          tx,
-          () => tx.$executeRaw`UPDATE "playerProfile" SET "cityId" = 'SN-dakar' WHERE "userId" = ${goma}`,
-        ),
-      ).toMatch(/not in country/);
+      expect(country.rows.map((row) => row.country)).toEqual([null, null]);
+      // Hors de son pays, le joueur n'est ni classé ni placé.
+      const elsewhere = await getLeaderboard(
+        { viewerId: second, board: 'island', scope: { kind: 'country', code: 'CI' } },
+        { db: tx },
+      );
+      expect(elsewhere.rows).toEqual([]);
+      expect(elsewhere.viewer).toBeNull();
     });
   });
 

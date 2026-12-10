@@ -15,6 +15,7 @@ import { settlePlayerVault } from '@/lib/vault/settle';
 import { formatCalendarDate, formatInstant } from '@/lib/vault/format';
 import { getRatedCurrencies } from '@/lib/rates/service';
 import { convert } from '@/lib/rules/exchange';
+import { profileMoneyDisplay } from '@/lib/display-money';
 import { getLocale } from '@/i18n/server';
 import { loadTranslations } from '@/i18n/translations';
 import { intlLocales } from '@/i18n/config';
@@ -62,22 +63,29 @@ export default async function IslandPage() {
   ]);
   const pendingEmergency = vault.active.find((lock) => lock.pending)?.pending ?? null;
   const { currency } = profile;
-  const money = (/** @type {bigint} */ amount) => formatMoney(amount, currency, locale);
+  // Montants dans la monnaie d'affichage du joueur, au taux du jour ; le compte garde la sienne.
+  const view = profileMoneyDisplay(profile, rated, locale);
+  const money = view.show;
+  const account = rated.get(currency.code);
   const record = nextRecord(island?.record ?? 0n, balances.total);
   // Paliers gagnés : jamais moins que ceux comptés par la base (une baisse de la monnaie ne
   // fait pas reculer la maison).
   const earnedBig = BigInt(island?.earned.big ?? 0);
   const reachedBig = milestoneCount(record, currency.bigMilestone);
   const house = houseLevel(earnedBig > reachedBig ? earnedBig : reachedBig, levels);
-  // Équivalent dans l'autre monnaie : en dollars pour un compte en monnaie locale, et l'inverse.
-  const account = rated.get(currency.code);
+  // Sous le solde : le montant exact du compte quand l'affichage est converti ; sinon l'équivalent
+  // en dollars pour un compte en monnaie locale, et l'inverse.
   const other = rated.get(currency.code === 'USD' ? profile.country.currencyCode : 'USD');
   const equivalent =
-    account && other && other.code !== account.code && balances.total > 0n
-      ? fillTemplate(t.island.equivalent, {
-          amount: formatMoney(convert(balances.total, account, other), other, locale),
-        })
-      : null;
+    balances.total <= 0n
+      ? null
+      : view.converted
+        ? fillTemplate(t.island.onAccount, { amount: view.exact(balances.total) })
+        : account && other && other.code !== account.code
+          ? fillTemplate(t.island.equivalent, {
+              amount: formatMoney(convert(balances.total, account, other), other, locale),
+            })
+          : null;
   const extraFloors = house.extraFloors > 1_000_000n ? 1_000_000 : Number(house.extraFloors);
   const houseNames = /** @type {Record<string, string>} */ (t.island.houseLevels);
   const provider = getActiveProvider();
@@ -133,7 +141,7 @@ export default async function IslandPage() {
         shopToPlace: island?.shopToPlace ?? [],
         celebrateKey: lastDeposit?.id ?? null,
       }}
-      leaderboards={{ intlLocale: intlLocales[locale], hasCity: Boolean(profile.cityId) }}
+      leaderboards={{ intlLocale: intlLocales[locale] }}
       shop={
         shop
           ? {
@@ -173,8 +181,8 @@ export default async function IslandPage() {
                   confirmTitle: fillTemplate(t.shop.confirmTitle, { name }),
                   confirmLead: entry.affordable
                     ? fillTemplate(t.shop.confirmLead, {
-                        price: money(entry.price),
-                        rest: money(shop.available - entry.price),
+                        price: view.both(entry.price),
+                        rest: view.both(shop.available - entry.price),
                       })
                     : null,
                   missing: entry.affordable

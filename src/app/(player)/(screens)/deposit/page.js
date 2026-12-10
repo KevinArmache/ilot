@@ -32,6 +32,7 @@ export default async function DepositPage() {
         limits={screen.limits}
         units={screen.units}
         payCurrency={screen.profile.country.currencyCode}
+        displayCurrency={screen.displayCurrency}
         networks={screen.networks}
         defaultNetwork={screen.defaultNetwork}
         idempotencyKey={screen.idempotencyKey}

@@ -17,6 +17,7 @@ export function paymentFormCopy(t, screen) {
     empty: t.summary.empty,
     pays: t.summary.pays,
     credited: t.summary.credited,
+    equivalent: t.summary.equivalent,
     debited: t.summary.debited,
     sent: t.summary.sent,
     fee: t.summary.fee,

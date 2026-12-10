@@ -158,12 +158,13 @@ function CameraRig({ radius, height }) {
 
 const DAY_SKY = new Color('#8fd3ee');
 const DUSK_SKY = new Color('#f2a879');
-const NIGHT_SKY = new Color('#0b1d33');
+// Nuit claire : un soir bleu, jamais sombre, pour que l'île reste bien lisible.
+const NIGHT_SKY = new Color('#3a5f99');
 const DAY_LIGHT = new Color('#fff4e3');
 const DUSK_LIGHT = new Color('#ffb36b');
-const MOON_LIGHT = new Color('#9db4ff');
+const MOON_LIGHT = new Color('#dde6ff');
 const DAY_AMBIENT = new Color('#bfe6ff');
-const NIGHT_AMBIENT = new Color('#7d93d6');
+const NIGHT_AMBIENT = new Color('#bccbf2');
 
 /** @param {number} edge0 @param {number} edge1 @param {number} value */
 function smoothstep(edge0, edge1, value) {
@@ -226,16 +227,16 @@ function DayNight({ radius, shadows, mapSize }) {
         18 + 8 * Math.sin(angle * 0.5),
       );
       light.color.copy(direction > 0 ? DUSK_LIGHT : MOON_LIGHT).lerp(DAY_LIGHT, direction > 0 ? day : 0);
-      // La nuit reste lisible : clair de lune bleuté, jamais le noir complet.
-      light.intensity = direction > 0 ? 0.9 + 1.9 * day : 1.1;
+      // La nuit reste claire : lune forte et presque blanche, aussi lumineuse qu'un soir.
+      light.intensity = direction > 0 ? 1.4 + 1.4 * day : 2;
     }
     if (hemisphere.current) {
-      hemisphere.current.intensity = 0.95 + 0.25 * day;
+      hemisphere.current.intensity = 1.2;
       hemisphere.current.color.copy(NIGHT_AMBIENT).lerp(DAY_AMBIENT, day);
     }
     const materials = getMaterials();
     materials.glow.emissiveIntensity = night.value * 1.6;
-    materials.foam.uniforms.uStrength.value = 1 - night.value * 0.6;
+    materials.foam.uniforms.uStrength.value = 1 - night.value * 0.3;
   });
 
   return (
