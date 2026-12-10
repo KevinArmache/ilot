@@ -5,6 +5,7 @@ import { Prisma } from '@prisma/client';
 import { prisma } from './prisma.js';
 import { hashPin } from './pin.js';
 import { recordAudit } from './audit.js';
+import { generatePseudonym, pseudonymKey } from './leaderboards/pseudonym.js';
 
 // Profil de jeu du joueur (rempli au premier réglage après l'inscription).
 
@@ -62,8 +63,11 @@ export async function completeOnboarding(userId, input, options = {}) {
 export async function saveOnboarding(tx, userId, input, pinHash, { headers } = {}) {
   const existing = await tx.playerProfile.findUnique({ where: { userId }, select: { userId: true } });
   if (existing) return { created: false };
+  const pseudonym = await freePseudonym(tx);
   await tx.playerProfile.create({
     data: {
+      pseudonym,
+      pseudonymKey: pseudonymKey(pseudonym),
       userId,
       countryCode: input.countryCode,
       currencyCode: input.currencyCode,
@@ -94,4 +98,22 @@ export async function saveOnboarding(tx, userId, input, pinHash, { headers } = {
     headers,
   });
   return { created: true };
+}
+
+/**
+ * Pseudonyme tiré au hasard et encore libre. Les joueurs n'apparaissent dans aucun classement
+ * public sans leur accord (D14) ; ils peuvent le changer ensuite.
+ *
+ * @param {Tx} tx
+ */
+async function freePseudonym(tx) {
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const pseudonym = generatePseudonym(() => randomInt(0, 1_000_000) / 1_000_000);
+    const taken = await tx.playerProfile.findUnique({
+      where: { pseudonymKey: pseudonymKey(pseudonym) },
+      select: { userId: true },
+    });
+    if (!taken) return pseudonym;
+  }
+  throw new Error('no free pseudonym after 8 attempts');
 }

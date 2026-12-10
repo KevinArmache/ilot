@@ -14,33 +14,39 @@ datasource db {
 }
 
 model User {
-  id                String                   @id
-  name              String
-  email             String
-  emailVerified     Boolean                  @default(false)
-  image             String?
-  createdAt         DateTime                 @default(now())
-  updatedAt         DateTime                 @updatedAt
-  twoFactorEnabled  Boolean?                 @default(false)
-  role              String?
-  banned            Boolean?                 @default(false)
-  banReason         String?
-  banExpires        DateTime?
-  sessions          Session[]
-  accounts          Account[]
-  twofactors        TwoFactor[]
-  ledgerAccounts    LedgerAccount[]
-  ledgerJournals    LedgerJournal[]
-  settings          Setting[]
-  profile           PlayerProfile?
-  pin               UserPin?
-  island            Island?
-  payments          Payment[]
-  vaultLocks        VaultLock[]
-  emergencyUnlocks  EmergencyUnlockRequest[]
-  pushSubscriptions PushSubscription[]
-  notifications     Notification[]
-  purchases         Purchase[]
+  id                    String                   @id
+  name                  String
+  email                 String
+  emailVerified         Boolean                  @default(false)
+  image                 String?
+  createdAt             DateTime                 @default(now())
+  updatedAt             DateTime                 @updatedAt
+  twoFactorEnabled      Boolean?                 @default(false)
+  role                  String?
+  banned                Boolean?                 @default(false)
+  banReason             String?
+  banExpires            DateTime?
+  sessions              Session[]
+  accounts              Account[]
+  twofactors            TwoFactor[]
+  ledgerAccounts        LedgerAccount[]
+  ledgerJournals        LedgerJournal[]
+  settings              Setting[]
+  profile               PlayerProfile?
+  pin                   UserPin?
+  island                Island?
+  payments              Payment[]
+  vaultLocks            VaultLock[]
+  emergencyUnlocks      EmergencyUnlockRequest[]
+  pushSubscriptions     PushSubscription[]
+  notifications         Notification[]
+  purchases             Purchase[]
+  leaderboardConsents   LeaderboardConsent[]
+  leaderboardExclusions LeaderboardExclusion[]
+  friendshipsAsA        Friendship[]             @relation("FriendshipA")
+  friendshipsAsB        Friendship[]             @relation("FriendshipB")
+  friendInvites         FriendInvite[]           @relation("FriendInviteOwner")
+  friendInvitesUsed     FriendInvite[]           @relation("FriendInviteUsedBy")
 
   @@unique([email])
   @@map("user")
@@ -268,30 +274,43 @@ model Country {
   createdAt     DateTime        @default(now())
   updatedAt     DateTime        @updatedAt
   profiles      PlayerProfile[]
+  cities        City[]
 
   @@map("country")
 }
 
 /// Profil de jeu d'un joueur, rempli au premier réglage après l'inscription.
 model PlayerProfile {
-  userId            String   @id
-  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Restrict)
-  countryCode       String   @db.Char(2)
-  country           Country  @relation(fields: [countryCode], references: [code], onDelete: Restrict, onUpdate: Restrict)
+  userId              String   @id
+  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  countryCode         String   @db.Char(2)
+  country             Country  @relation(fields: [countryCode], references: [code], onDelete: Restrict, onUpdate: Restrict)
   /// Monnaie du compte : celle du pays ou USD (D12)
-  currencyCode      String   @db.Char(3)
-  currency          Currency @relation(fields: [currencyCode], references: [code], onDelete: Restrict, onUpdate: Restrict)
-  locale            String
+  currencyCode        String   @db.Char(3)
+  currency            Currency @relation(fields: [currencyCode], references: [code], onDelete: Restrict, onUpdate: Restrict)
+  locale              String
   /// Nom et prénom tels que sur la pièce d'identité
-  legalName         String
+  legalName           String
   /// Numéro mobile money au format E.164 (dépôts et retraits)
-  mobileMoneyNumber String
+  mobileMoneyNumber   String
   /// 1 : e-mail confirmé, nom et numéro ; 2 : pièce d'identité et selfie
-  kycLevel          Int      @default(1)
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  kycLevel            Int      @default(1)
+  /// Ville choisie par le joueur (facultative) : classements par ville
+  cityId              String?
+  city                City?    @relation(fields: [cityId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  /// Pseudonyme des classements (D14) : généré au premier réglage, modifiable, jamais le nom réel
+  pseudonym           String
+  /// Pseudonyme en minuscules et sans accents : deux joueurs n'ont jamais le même
+  pseudonymKey        String   @unique
+  /// Accord pour les classements publics. Changé seulement par une ligne de leaderboardConsent
+  leaderboardPublic   Boolean  @default(false)
+  /// Ville affichée à côté du pseudonyme (avec l'accord seulement)
+  leaderboardShowCity Boolean  @default(false)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
 
   @@index([countryCode])
+  @@index([cityId])
   @@map("playerProfile")
 }
 
@@ -335,17 +354,18 @@ model AuditLog {
 /// Île du joueur : sa graine fixe (forme procédurale) et son record d'épargne, qui ne baisse
 /// jamais (garde-fou dans la base). Les paliers se calculent sur le record.
 model Island {
-  userId       String       @id
-  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  userId       String              @id
+  user         User                @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Restrict)
   /// Monnaie du record : celle du compte
-  currencyCode String       @db.Char(3)
-  currency     Currency     @relation(fields: [currencyCode], references: [code], onDelete: Restrict, onUpdate: Restrict)
+  currencyCode String              @db.Char(3)
+  currency     Currency            @relation(fields: [currencyCode], references: [code], onDelete: Restrict, onUpdate: Restrict)
   seed         Int
   /// max(record, disponible + bloqué), mis à jour à chaque dépôt réussi
-  record       BigInt       @default(0)
-  createdAt    DateTime     @default(now())
-  updatedAt    DateTime     @updatedAt
+  record       BigInt              @default(0)
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
   items        PlacedItem[]
+  recordEvents IslandRecordEvent[]
 
   @@map("island")
 }
@@ -689,4 +709,109 @@ model GateEvent {
   @@unique([deviceId, event])
   @@index([event, createdAt])
   @@map("gateEvent")
+}
+
+// ---------------------------------------------------------------------------------------------
+// Classements et amis (J8, section 3.6)
+// ---------------------------------------------------------------------------------------------
+
+/// Ville d'un pays, proposée au joueur (classements par ville)
+model City {
+  /// Par exemple CD-kinshasa
+  id          String          @id
+  countryCode String          @db.Char(2)
+  country     Country         @relation(fields: [countryCode], references: [code], onDelete: Restrict, onUpdate: Restrict)
+  name        String
+  sortOrder   Int             @default(0)
+  createdAt   DateTime        @default(now())
+  profiles    PlayerProfile[]
+
+  @@unique([countryCode, name])
+  @@map("city")
+}
+
+enum LeaderboardConsentAction {
+  GRANTED
+  REVOKED
+}
+
+/// Historique des accords pour les classements publics : date et heure de chaque accord et de
+/// chaque retrait. La dernière ligne d'un joueur fixe son apparition (triggers de la base).
+model LeaderboardConsent {
+  id        String                   @id
+  userId    String
+  user      User                     @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  action    LeaderboardConsentAction
+  /// Ville affichée à côté du pseudonyme
+  showCity  Boolean                  @default(false)
+  createdAt DateTime                 @default(now())
+
+  @@index([userId, createdAt])
+  @@map("leaderboardConsent")
+}
+
+/// Compte écarté des classements publics par un administrateur (triche, fraude)
+model LeaderboardExclusion {
+  id          String    @id
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  /// Motif obligatoire
+  reason      String
+  createdById String?
+  createdAt   DateTime  @default(now())
+  liftedAt    DateTime?
+  liftedById  String?
+
+  @@index([userId])
+  @@map("leaderboardExclusion")
+}
+
+/// Hausse du record d'une île, écrite par la base à chaque nouveau record : petits paliers
+/// franchis (classement du mois) et grands paliers atteints (plus grands îlots)
+model IslandRecordEvent {
+  id           BigInt   @id @default(autoincrement())
+  userId       String
+  island       Island   @relation(fields: [userId], references: [userId], onDelete: Restrict, onUpdate: Restrict)
+  currencyCode String   @db.Char(3)
+  oldRecord    BigInt
+  newRecord    BigInt
+  /// Petits paliers franchis par cette hausse
+  smallCrossed BigInt
+  /// Grands paliers atteints après cette hausse
+  bigAfter     BigInt
+  createdAt    DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
+  @@map("islandRecordEvent")
+}
+
+/// Amitié acceptée des deux côtés (classement « Entre amis ») ; userAId < userBId
+model Friendship {
+  userAId   String
+  userA     User     @relation("FriendshipA", fields: [userAId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  userBId   String
+  userB     User     @relation("FriendshipB", fields: [userBId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  createdAt DateTime @default(now())
+
+  @@id([userAId, userBId])
+  @@index([userBId])
+  @@map("friendship")
+}
+
+/// Lien d'ami à usage unique : celui qui le crée accepte d'avance, celui qui l'ouvre confirme.
+/// Seule l'empreinte du lien est gardée.
+model FriendInvite {
+  id        String    @id
+  tokenHash String    @unique
+  userId    String
+  user      User      @relation("FriendInviteOwner", fields: [userId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  expiresAt DateTime
+  usedById  String?
+  usedBy    User?     @relation("FriendInviteUsedBy", fields: [usedById], references: [id], onDelete: SetNull, onUpdate: Restrict)
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, createdAt])
+  @@map("friendInvite")
 }

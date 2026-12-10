@@ -182,3 +182,45 @@ export async function getFreeItems(options) {
     .min(1)
     .parse(await getSetting('island.freeItems', options));
 }
+
+/**
+ * Dépôt minimum, par monnaie, pour qu'une semaine compte dans la série de régularité (section 3.6).
+ *
+ * @param {{ at?: Date, db?: Db }} [options]
+ * @returns {Promise<Map<string, bigint>>}
+ */
+export async function getStreakMinDeposits(options) {
+  const values = z
+    .record(z.string().regex(/^[A-Z]{3}$/), amountSchema)
+    .parse(await getSetting('leaderboards.streakMinDeposit', options));
+  return new Map(Object.entries(values));
+}
+
+/**
+ * Mots refusés dans les pseudonymes (en minuscules, sans accents).
+ *
+ * @param {{ at?: Date, db?: Db }} [options]
+ * @returns {Promise<string[]>}
+ */
+export async function getBlockedWords(options) {
+  return z.array(z.string().regex(/^[a-z0-9_-]{2,30}$/)).parse(await getSetting('leaderboards.blockedWords', options));
+}
+
+/**
+ * Amis : nombre maximum par joueur et durée de validité d'un lien.
+ *
+ * @param {{ at?: Date, db?: Db }} [options]
+ * @returns {Promise<{ maxFriends: number, inviteHours: number }>}
+ */
+export async function getFriendRules(options) {
+  const values = await getSettings(['friends.maxFriends', 'friends.inviteHours'], options);
+  return {
+    maxFriends: z.number().int().min(1).max(10_000).parse(values.get('friends.maxFriends')),
+    inviteHours: z
+      .number()
+      .int()
+      .min(1)
+      .max(24 * 90)
+      .parse(values.get('friends.inviteHours')),
+  };
+}

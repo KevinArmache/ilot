@@ -416,10 +416,16 @@ describe('garde-fous de la base', () => {
       expect(await rejects(tx, () => tx.$executeRaw`UPDATE "payment" SET "amount" = 1 WHERE "id" = ${id}`)).toMatch(
         /fixed at creation/,
       );
-      // Réussi sans écriture au ledger : refusé.
+      // Réussi sans écriture au ledger : refusé. Sans date de réussite non plus.
       expect(
-        await rejects(tx, () => tx.$executeRaw`UPDATE "payment" SET "status" = 'SUCCEEDED' WHERE "id" = ${id}`),
+        await rejects(
+          tx,
+          () => tx.$executeRaw`UPDATE "payment" SET "status" = 'SUCCEEDED', "completedAt" = now() WHERE "id" = ${id}`,
+        ),
       ).toMatch(/payment_settle_check/);
+      expect(
+        await rejects(tx, () => tx.$executeRaw`UPDATE "payment" SET "status" = 'FAILED' WHERE "id" = ${id}`),
+      ).toMatch(/payment_completed_check/);
       expect(
         await rejects(tx, () => tx.$executeRaw`UPDATE "payment" SET "status" = 'CREATED' WHERE "id" = ${id}`),
       ).toMatch(/not allowed/);
