@@ -23,7 +23,7 @@
     "label": "Langue"
   },
   "home": {
-    "badge": "Bientôt disponible",
+    "badge": "Disponible maintenant",
     "title": "Ton épargne fait grandir ton île",
     "lead": "Dépose ton argent par mobile money, bloque-le jusqu'à la date de ton choix si tu veux, et regarde ton île s'agrandir à chaque palier. L'argent reste à toi.",
     "stepsTitle": "Comment ça marche",
@@ -86,7 +86,7 @@
       "pending": "Connexion…",
       "errors": {
         "invalid": "E-mail ou mot de passe incorrect.",
-        "twoFactorUnavailable": "Ce compte utilise la double authentification, qui n'est pas encore disponible sur cet écran.",
+        "twoFactorUnavailable": "Ce compte utilise la double authentification, qui n’est pas prise en charge sur cet écran.",
         "tooManyAttempts": "Trop d'essais. Réessayez dans quelques minutes."
       }
     },
@@ -139,7 +139,7 @@
       "payments": {
         "metaTitle": "Paiements",
         "title": "Paiements",
-        "lead": "Dépôts et retraits, du plus récent au plus ancien. Un paiement « à vérifier » n’est jamais crédité ni rendu automatiquement : comparez avec le relevé de l’opérateur avant toute correction (double validation, à venir).",
+        "lead": "Dépôts et retraits, du plus récent au plus ancien. Un paiement « à vérifier » n’est jamais crédité ni rendu automatiquement : comparez avec le relevé de l’opérateur avant toute correction.",
         "filters": "Filtrer les paiements",
         "all": "Tous",
         "review": "À vérifier ({count})",
@@ -275,15 +275,15 @@
     "pinConfirmation": "Confirme le code PIN",
     "submit": "Valider",
     "pending": "Enregistrement…",
-    "closedTitle": "Îlot n'est pas encore ouvert",
-    "closedBody": "Les inscriptions ouvrent pays par pays. Ton compte est bien créé : reviens ici quand Îlot ouvrira dans ton pays.",
+    "closedTitle": "Îlot n’est pas proposé dans ton pays",
+    "closedBody": "Îlot fonctionne dans les pays où ton mobile money est pris en charge. Ton compte est bien créé.",
     "closedForPublic": "fermé au public",
     "errors": {
       "generic": "Vérifie les champs signalés.",
       "tooManyAttempts": "Trop d’essais. Réessaie dans une minute.",
       "countryCode": {
         "required": "Choisis ton pays.",
-        "closed": "Îlot n'est pas encore ouvert dans ce pays."
+        "closed": "Îlot n’est pas proposé dans ce pays."
       },
       "currencyCode": {
         "currency": "Choisis la monnaie de ton pays ou le dollar."
@@ -323,7 +323,7 @@
     },
     "extraFloors": "+{count} étages",
     "deposit": "Déposer",
-    "depositSoon": "Les dépôts par mobile money ouvrent bientôt.",
+    "paymentsPaused": "Paiements momentanément indisponibles",
     "signOut": "Se déconnecter",
     "record": "Record",
     "withdraw": "Retirer de l’argent",
@@ -478,13 +478,13 @@
       "checkoutLead": "Ton opérateur te demande de valider le paiement sur sa page."
     },
     "errors": {
-      "closed": "Les dépôts et les retraits ne sont pas encore ouverts.",
+      "closed": "Les dépôts et les retraits sont momentanément indisponibles. Réessaie dans quelques minutes.",
       "expiredForm": "Le formulaire a expiré. Recharge la page et recommence.",
       "amount": "Saisis un montant valable, par exemple 10 000.",
       "min": "Le montant minimum est de {amount}.",
       "max": "Le montant maximum est de {amount} par opération.",
       "insufficient": "Ton solde disponible ne suffit pas pour ce retrait (frais compris).",
-      "payoutsUnavailable": "Les retraits ne sont pas encore possibles.",
+      "payoutsUnavailable": "Les retraits sont momentanément indisponibles. Réessaie dans quelques minutes.",
       "networkUnavailable": "Cet opérateur n’est pas disponible pour le moment. Choisis-en un autre.",
       "unavailable": "Le service de paiement ne répond pas. Réessaie dans quelques minutes.",
       "tooManyAttempts": "Trop de demandes. Réessaie dans une minute.",

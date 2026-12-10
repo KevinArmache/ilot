@@ -29,7 +29,6 @@ for (const name of readdirSync(migrationsDir)
   await db.exec(readFileSync(join(migrationsDir, name, 'migration.sql'), 'utf8'));
 }
 await pinTestRates(db);
-await db.exec(`UPDATE "country" SET "isOpen" = true WHERE "code" = 'CD'`);
 const hash = await hashPassword(E2E_PASSWORD);
 for (const [index, email] of E2E_PLAYERS.entries()) {
   const id = `e2e-player-${index}`;

@@ -61,11 +61,11 @@ Tout le monde se connecte par **e-mail et mot de passe** (une seule instance Bet
 | `PIN_PEPPER`                                           | secret mêlé aux codes PIN avant hachage (32 caractères minimum)         |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | serveur SMTP des e-mails, par Nodemailer (facultatif en développement)  |
 | `EMAIL_FROM`                                           | expéditeur des e-mails, autorisé par ce serveur SMTP                    |
-| `PAYMENT_PROVIDER`                                     | prestataire de paiement actif : `saspay` (vide : paiements fermés)      |
+| `PAYMENT_PROVIDER`                                     | `saspay` par défaut dès que `SASPAY_API_KEY` est là                     |
 | `PAYMENTS_TEST_SECRET`                                 | signature des événements du prestataire de test (32 caractères minimum) |
 | `SASPAY_API_KEY`, `SASPAY_ENV`                         | clé secrète SasPay et API visée (`live` par défaut, ou `sandbox`)       |
-| `SASPAY_WEBHOOK_SECRET`                                | secret du webhook SasPay ; sans lui, les paiements SasPay sont fermés   |
-| `SASPAY_PAYOUTS`                                       | `on` ouvre les retraits (adresse IP fixe sur la liste blanche SasPay)   |
+| `SASPAY_WEBHOOK_SECRET`                                | secret du webhook SasPay ; sans lui, les notifications sont refusées    |
+| `SASPAY_PAYOUTS`                                       | retraits ouverts par défaut ; `off` les ferme                           |
 | `CRON_SECRET`                                          | jeton des tâches planifiées Vercel Cron (32 caractères minimum)         |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`                | clés Web Push (`npx web-push generate-vapid-keys`)                      |
 | `VAPID_SUBJECT`                                        | contact donné aux services push (`mailto:` ou `https://`)               |

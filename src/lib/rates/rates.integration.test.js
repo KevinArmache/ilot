@@ -124,6 +124,8 @@ describe('pays et réseaux', () => {
       expect(await rejects(tx, () => tx.$executeRaw`UPDATE "country" SET "isOpen" = true WHERE "code" = 'NG'`)).toMatch(
         /no payment network/,
       );
+      // Fermé puis rouvert : un pays avec un opérateur de dépôt s'ouvre.
+      await tx.country.update({ where: { code: 'GH' }, data: { isOpen: false } });
       await tx.country.update({ where: { code: 'GH' }, data: { isOpen: true } });
     });
   });

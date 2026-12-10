@@ -224,7 +224,7 @@ export function IslandView({
             <button
               type="button"
               disabled
-              aria-describedby="deposit-soon"
+              aria-describedby="payments-paused"
               className={buttonClasses({ size: 'lg', className: 'flex-1' })}
             >
               {island.deposit}
@@ -243,8 +243,11 @@ export function IslandView({
               {island.withdraw}
             </Link>
           ) : (
-            <span id="deposit-soon" className="pointer-events-auto rounded-full bg-white/70 px-3 py-1 text-xs text-ink">
-              {island.depositSoon}
+            <span
+              id="payments-paused"
+              className="pointer-events-auto rounded-full bg-white/70 px-3 py-1 text-xs text-ink"
+            >
+              {island.paymentsPaused}
             </span>
           )}
         </p>

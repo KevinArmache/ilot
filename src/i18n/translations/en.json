@@ -23,7 +23,7 @@
     "label": "Language"
   },
   "home": {
-    "badge": "Coming soon",
+    "badge": "Available now",
     "title": "Your savings grow your island",
     "lead": "Deposit money with mobile money, lock it until a date you choose if you like, and watch your island grow at every milestone. Your money stays yours.",
     "stepsTitle": "How it works",
@@ -86,7 +86,7 @@
       "pending": "Signing in…",
       "errors": {
         "invalid": "Incorrect email or password.",
-        "twoFactorUnavailable": "This account uses two-factor authentication, which is not available on this screen yet.",
+        "twoFactorUnavailable": "This account uses two-factor authentication, which this screen does not support.",
         "tooManyAttempts": "Too many attempts. Try again in a few minutes."
       }
     },
@@ -139,7 +139,7 @@
       "payments": {
         "metaTitle": "Payments",
         "title": "Payments",
-        "lead": "Deposits and withdrawals, newest first. A payment marked \"to check\" is never credited or refunded automatically: compare it with the operator statement before any correction (double approval, coming soon).",
+        "lead": "Deposits and withdrawals, newest first. A payment marked \"to check\" is never credited or refunded automatically: compare it with the operator statement before any correction.",
         "filters": "Filter payments",
         "all": "All",
         "review": "To check ({count})",
@@ -275,15 +275,15 @@
     "pinConfirmation": "Confirm your PIN code",
     "submit": "Confirm",
     "pending": "Saving…",
-    "closedTitle": "Îlot is not open yet",
-    "closedBody": "Sign-ups open country by country. Your account is created: come back here once Îlot opens in your country.",
+    "closedTitle": "Îlot is not offered in your country",
+    "closedBody": "Îlot works in countries where your mobile money is supported. Your account is created.",
     "closedForPublic": "closed to the public",
     "errors": {
       "generic": "Check the highlighted fields.",
       "tooManyAttempts": "Too many attempts. Try again in a minute.",
       "countryCode": {
         "required": "Choose your country.",
-        "closed": "Îlot is not open in this country yet."
+        "closed": "Îlot is not offered in this country."
       },
       "currencyCode": {
         "currency": "Choose the currency of your country or the dollar."
@@ -323,7 +323,7 @@
     },
     "extraFloors": "+{count} floors",
     "deposit": "Deposit",
-    "depositSoon": "Mobile money deposits open soon.",
+    "paymentsPaused": "Payments temporarily unavailable",
     "signOut": "Sign out",
     "record": "Record",
     "withdraw": "Withdraw money",
@@ -478,13 +478,13 @@
       "checkoutLead": "Your operator asks you to confirm the payment on its page."
     },
     "errors": {
-      "closed": "Deposits and withdrawals are not open yet.",
+      "closed": "Deposits and withdrawals are temporarily unavailable. Try again in a few minutes.",
       "expiredForm": "This form has expired. Reload the page and try again.",
       "amount": "Enter a valid amount, for example 10000.",
       "min": "The minimum amount is {amount}.",
       "max": "The maximum amount is {amount} per operation.",
       "insufficient": "Your available balance is not enough for this withdrawal (fees included).",
-      "payoutsUnavailable": "Withdrawals are not available yet.",
+      "payoutsUnavailable": "Withdrawals are temporarily unavailable. Try again in a few minutes.",
       "networkUnavailable": "This operator is not available right now. Choose another one.",
       "unavailable": "The payment service is not responding. Try again in a few minutes.",
       "tooManyAttempts": "Too many requests. Try again in a minute.",

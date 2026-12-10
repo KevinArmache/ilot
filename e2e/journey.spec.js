@@ -296,12 +296,14 @@ async function signUpPlayer(page, email) {
 }
 
 /**
- * Premier réglage : la RDC est le seul pays ouvert, elle est déjà choisie.
+ * Premier réglage en RDC, en francs congolais.
  *
  * @param {import('@playwright/test').Page} page
  * @param {string} name
  */
 async function onboard(page, name) {
+  // Plusieurs pays sont ouverts : le joueur choisit le sien (la RDC).
+  await page.getByLabel('Pays').selectOption('CD');
   await expect(page.getByLabel('Pays')).toHaveValue('CD');
   await page.getByLabel('Nom complet').fill(name);
   await page.getByLabel('Numéro mobile money').fill('081 234 5678');

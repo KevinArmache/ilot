@@ -16,11 +16,12 @@ export function getActiveProvider(env = process.env) {
   if (id === 'saspay') {
     const client = getSaspayClient(env);
     if (!client) return null;
-    // Retraits seulement quand l'adresse IP fixe du serveur est sur la liste blanche de SasPay.
+    // Retraits ouverts ; SasPay les refuse si l'adresse IP du serveur n'est pas sur sa liste
+    // blanche, et le montant revient alors au joueur. SASPAY_PAYOUTS=off les ferme.
     return createSaspayProvider({
       client,
       webhookSecret: env.SASPAY_WEBHOOK_SECRET ?? '',
-      payouts: env.SASPAY_PAYOUTS === 'on',
+      payouts: env.SASPAY_PAYOUTS !== 'off',
     });
   }
   return null;

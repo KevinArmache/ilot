@@ -73,13 +73,25 @@ async function failsInSavepoint(tx, statement) {
 }
 
 describe('pays et monnaies', () => {
-  it('les pays de départ existent, tous fermés, avec leur monnaie', async () => {
-    const countries = await prisma.country.findMany({ select: { code: true, currencyCode: true, isOpen: true } });
+  it('les pays existent avec leur monnaie ; ceux qui ont un opérateur de dépôt sont ouverts', async () => {
+    const countries = await prisma.country.findMany({
+      select: {
+        code: true,
+        currencyCode: true,
+        isOpen: true,
+        networks: { where: { payinAvailable: true }, select: { code: true } },
+      },
+    });
     const byCode = Object.fromEntries(countries.map((country) => [country.code, country]));
     expect(byCode.CD).toMatchObject({ currencyCode: 'CDF' });
     expect(byCode.CI).toMatchObject({ currencyCode: 'XOF' });
     expect(byCode.CM).toMatchObject({ currencyCode: 'XAF' });
-    expect(byCode.GH).toMatchObject({ currencyCode: 'GHS', isOpen: false });
+    expect(byCode.GH).toMatchObject({ currencyCode: 'GHS', isOpen: true });
+    expect(byCode.CD.isOpen && byCode.CI.isOpen && byCode.CM.isOpen).toBe(true);
+    // Le Nigeria n'a que le virement bancaire, non proposé : il reste fermé.
+    expect(byCode.NG?.isOpen).toBe(false);
+    expect(countries.filter((country) => country.isOpen).length).toBeGreaterThanOrEqual(20);
+    for (const country of countries) expect(country.isOpen).toBe(country.networks.length > 0);
     // Paliers : 5 $ et 50 $ dans chaque monnaie, au taux en vigueur.
     const usd = parseUsdAmounts(await getSetting('amounts.usd'));
     const rated = await getRatedCurrencies();

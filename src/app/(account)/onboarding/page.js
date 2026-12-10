@@ -1,3 +1,4 @@
+import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { requirePlayer } from '@/lib/dal';
 import { canAccessAdmin } from '@/lib/access';
@@ -29,11 +30,15 @@ export default async function OnboardingPage() {
   const session = await requirePlayer();
   // Un administrateur voit aussi les pays fermés au public, pour essayer le jeu avant l'ouverture.
   const isAdmin = canAccessAdmin(session.user);
-  const [profile, countries, locale] = await Promise.all([
+  const [profile, countries, locale, requestHeaders] = await Promise.all([
     getPlayerProfile(session.user.id),
     isAdmin ? getCountries() : getOpenCountries(),
     getLocale(),
+    headers(),
   ]);
+  // Pays du visiteur d'après son adresse IP (Vercel), proposé d'abord s'il est ouvert.
+  const visitorCountry = requestHeaders.get('x-vercel-ip-country')?.toUpperCase() ?? '';
+  const suggestedCountry = countries.some((country) => country.code === visitorCountry) ? visitorCountry : null;
   if (profile) redirect('/island');
   const t = await loadTranslations(locale);
   const { onboarding } = t;
@@ -73,6 +78,7 @@ export default async function OnboardingPage() {
             currencyLabel: currencyLabel(country.currency.code, country.currency.symbol, locale),
             dialCode: country.dialCode,
           }))}
+          suggestedCountry={suggestedCountry}
           usd={{ code: 'USD', label: currencyLabel('USD', '$', locale) }}
           languages={locales.map((code) => ({ code, label: localeNames[code] }))}
           copy={{

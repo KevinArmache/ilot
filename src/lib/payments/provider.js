@@ -96,16 +96,15 @@ export function isTestProviderAllowed(env) {
 }
 
 /**
- * SasPay demande sa clé secrète et le secret de signature de son webhook : sans ce dernier,
- * aucune notification ne pourrait être vérifiée.
+ * SasPay est le fournisseur dès que sa clé secrète est là (PAYMENT_PROVIDER vide ou `saspay`).
+ * Sans le secret du webhook, les notifications sont refusées et le statut vient des
+ * vérifications auprès de SasPay.
  *
  * @param {Record<string, string | undefined>} env
  * @returns {boolean}
  */
 export function isSaspayConfigured(env) {
-  return (
-    env.PAYMENT_PROVIDER === 'saspay' && Boolean(env.SASPAY_API_KEY) && (env.SASPAY_WEBHOOK_SECRET ?? '').length >= 16
-  );
+  return (!env.PAYMENT_PROVIDER || env.PAYMENT_PROVIDER === 'saspay') && Boolean(env.SASPAY_API_KEY);
 }
 
 /**

@@ -118,13 +118,12 @@ function commonBody(request) {
 /**
  * @param {{
  *   client: import('../saspay/client.js').SaspayClient,
- *   webhookSecret: string,
+ *   webhookSecret?: string,
  *   payouts?: boolean,
  * }} options
  * @returns {import('./provider.js').PaymentProvider}
  */
-export function createSaspayProvider({ client, webhookSecret, payouts = false }) {
-  if ((webhookSecret ?? '').length < 16) throw new Error('SASPAY_WEBHOOK_SECRET is missing');
+export function createSaspayProvider({ client, webhookSecret = '', payouts = false }) {
   return {
     id: 'saspay',
     supportsPayouts: payouts,
@@ -181,6 +180,8 @@ export function createSaspayProvider({ client, webhookSecret, payouts = false })
     },
 
     parseWebhook({ headers, body, now = new Date() }) {
+      // Sans secret, aucune notification ne peut être vérifiée : toutes sont refusées.
+      if (webhookSecret.length < 16) throw new WebhookSignatureError('webhook secret not configured');
       const signature = headers.get(SASPAY_SIGNATURE_HEADER) ?? '';
       const timestamp = headers.get(SASPAY_TIMESTAMP_HEADER) ?? '';
       if (!/^\d{1,12}$/.test(timestamp) || !/^[0-9a-f]{64}$/i.test(signature)) {

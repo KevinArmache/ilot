@@ -38,16 +38,17 @@ import { describedBy, FormField } from '@/components/ui/form-field';
  *
  * @param {{
  *   countries: CountryChoice[],
+ *   suggestedCountry?: string | null,
  *   usd: { code: string, label: string },
  *   languages: { code: string, label: string }[],
  *   locale: string,
  *   copy: OnboardingCopy,
  * }} props
  */
-export function OnboardingForm({ countries, usd, languages, locale, copy }) {
+export function OnboardingForm({ countries, suggestedCountry = null, usd, languages, locale, copy }) {
   const [state, formAction, isPending] = useActionState(completeOnboardingAction, null);
   const [countryCode, setCountryCode] = useState(
-    state?.values?.countryCode ?? (countries.length === 1 ? countries[0].code : ''),
+    state?.values?.countryCode ?? (countries.length === 1 ? countries[0].code : (suggestedCountry ?? '')),
   );
   const country = countries.find((option) => option.code === countryCode);
   const [currencyCode, setCurrencyCode] = useState(state?.values?.currencyCode ?? country?.currencyCode ?? '');

@@ -231,11 +231,16 @@ describe('fournisseur SasPay', () => {
     expect(() => provider.parseWebhook({ headers: new Headers(), body: success, now: NOW })).toThrow(/signature/);
   });
 
-  it('s’active seulement avec sa clé et le secret du webhook', () => {
+  it('s’active dès que sa clé est là ; sans secret, toute notification est refusée', () => {
     const env = { PAYMENT_PROVIDER: 'saspay', SASPAY_API_KEY: 'sk_live_x', SASPAY_WEBHOOK_SECRET: SECRET };
     expect(activeProviderId(env)).toBe('saspay');
-    expect(activeProviderId({ ...env, SASPAY_WEBHOOK_SECRET: '' })).toBeNull();
+    expect(activeProviderId({ SASPAY_API_KEY: 'sk_live_x' })).toBe('saspay');
+    expect(activeProviderId({ ...env, SASPAY_WEBHOOK_SECRET: '' })).toBe('saspay');
     expect(activeProviderId({ ...env, SASPAY_API_KEY: '' })).toBeNull();
-    expect(() => createSaspayProvider({ client: fakeClient(), webhookSecret: '' })).toThrow(/WEBHOOK/);
+    expect(activeProviderId({ ...env, PAYMENT_PROVIDER: 'test' })).toBeNull();
+    const unsigned = createSaspayProvider({ client: fakeClient() });
+    expect(() => unsigned.parseWebhook({ headers: signed(success), body: success, now: NOW })).toThrow(
+      /not configured/,
+    );
   });
 });
