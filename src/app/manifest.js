@@ -1,15 +1,16 @@
 import { defaultLocale } from '@/i18n/config';
 import { loadTranslations } from '@/i18n/translations';
 import { BRAND_COLORS } from '@/lib/brand';
-import { SITE_NAME, THEME_COLOR } from '@/lib/site';
+import { APP_LABEL, THEME_COLOR } from '@/lib/site';
 
-// Manifest de la PWA : installée, elle s'ouvre directement sur l'île (section 6.1).
+// Manifest de la PWA : installée, elle s'ouvre directement sur l'île (section 6.1). Son nom est
+// sans accent pour que la recherche du téléphone la trouve en tapant « ilot ».
 export default async function manifest() {
   const t = await loadTranslations(defaultLocale);
   return {
     id: '/',
-    name: SITE_NAME,
-    short_name: SITE_NAME,
+    name: APP_LABEL,
+    short_name: APP_LABEL,
     description: t.manifest.description,
     lang: defaultLocale,
     start_url: '/island',

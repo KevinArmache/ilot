@@ -4,7 +4,7 @@ import { fontVariables } from './fonts';
 import { locales, ogLocales } from '@/i18n/config';
 import { getLocale } from '@/i18n/server';
 import { loadTranslations } from '@/i18n/translations';
-import { getSiteUrl, SITE_NAME, THEME_COLOR } from '@/lib/site';
+import { APP_LABEL, getSiteUrl, SITE_NAME, THEME_COLOR } from '@/lib/site';
 import { ServiceWorker } from '@/components/pwa/service-worker';
 
 // La langue vient du cookie de préférence : les pages sont rendues à chaque requête.
@@ -20,10 +20,10 @@ export async function generateMetadata() {
       template: t.meta.titleTemplate,
     },
     description: t.meta.home.description,
-    applicationName: SITE_NAME,
+    applicationName: APP_LABEL,
     creator: SITE_NAME,
     formatDetection: { telephone: false, email: false, address: false },
-    appleWebApp: { capable: true, title: SITE_NAME, statusBarStyle: 'default' },
+    appleWebApp: { capable: true, title: APP_LABEL, statusBarStyle: 'default' },
     openGraph: {
       type: 'website',
       siteName: SITE_NAME,

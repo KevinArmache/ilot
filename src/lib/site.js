@@ -3,6 +3,10 @@
 // dans les fichiers de traduction.
 export const SITE_NAME = 'Îlot';
 
+// Nom de l'application installée, sous l'icône et dans la recherche du téléphone : sans accent,
+// pour que taper « ilot » la trouve (certains téléphones tiennent compte des accents).
+export const APP_LABEL = 'Ilot';
+
 // Couleur de la barre du navigateur et de l'écran de lancement de la PWA.
 export const THEME_COLOR = '#0b6e75';
 

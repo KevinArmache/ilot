@@ -200,7 +200,8 @@ Règles qui en découlent :
 
 ## Application et notifications
 
-- **PWA** : manifest (`src/app/manifest.js`, ouverture sur `/island`) et service worker Serwist
+- **PWA** : manifest (`src/app/manifest.js`, ouverture sur `/island`, nom « Ilot » sans accent sous
+  l'icône pour que la recherche du téléphone la trouve, `APP_LABEL`) et service worker Serwist
   (`src/worker/sw.js`, servi à `/serwist/sw.js`, prérendu à la compilation). Scripts, styles,
   polices et images en cache ; pages et données toujours lues sur le réseau (jamais un ancien
   solde) ; sans réseau, la page « Hors ligne ».
