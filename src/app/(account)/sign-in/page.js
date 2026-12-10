@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { signInAction } from '@/actions/account';
 import { getSession } from '@/lib/dal';
+import { safeReturnPath } from '@/lib/return-path';
 import { getTranslations } from '@/i18n/server';
 import { AccountForm } from '@/components/account/account-form';
 import { PwaGate } from '@/components/pwa/pwa-gate';
@@ -19,8 +20,9 @@ export async function generateMetadata() {
 
 /** @param {{ searchParams: Promise<Record<string, string | string[] | undefined>> }} props */
 export default async function SignInPage({ searchParams }) {
-  if (await getSession()) redirect('/island');
   const [{ account }, params] = await Promise.all([getTranslations(), searchParams]);
+  const next = safeReturnPath(params.next);
+  if (await getSession()) redirect(next ?? '/island');
   const { fields, signIn } = account;
   return (
     <PwaGate>
@@ -36,6 +38,7 @@ export default async function SignInPage({ searchParams }) {
       >
         <AccountForm
           action={signInAction}
+          hidden={next ? { next } : {}}
           notice={params.reset === '1' ? signIn.resetDone : undefined}
           copy={{ submit: signIn.submit, pending: signIn.pending }}
           fields={[

@@ -21,6 +21,23 @@
 
   --radius-card: 1.25rem;
   --radius-field: 0.75rem;
+
+  /* Places gagnées dans un classement (section 6.3) : la pastille monte et grossit un instant. */
+  --animate-gained: gained 1.2s ease-out;
+
+  @keyframes gained {
+    0% {
+      opacity: 0;
+      transform: translateY(0.5rem) scale(0.7);
+    }
+    55% {
+      opacity: 1;
+      transform: translateY(-0.2rem) scale(1.12);
+    }
+    100% {
+      transform: none;
+    }
+  }
 }
 
 html {

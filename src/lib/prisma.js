@@ -2,7 +2,9 @@ import { PrismaClient } from '@prisma/client';
 import { PrismaNeon } from '@prisma/adapter-neon';
 import { PrismaPg } from '@prisma/adapter-pg';
 
-// Client Prisma unique (réutilisé entre les rechargements à chaud en dev).
+// Client Prisma unique par processus : réutilisé entre les rechargements à chaud en dev, et
+// partagé entre les pages et les route handlers, que Next.js charge dans des modules séparés
+// (sinon deux pools de connexions ; la base PGlite des parcours n'en accepte qu'une).
 // DATABASE_URL est la connexion poolée de Neon (hôte -pooler). Une base locale (127.0.0.1 ou
 // localhost : PGlite des tests `db`, PostgreSQL de développement) passe par le pilote pg.
 // Pas d'import 'server-only' ni d'alias '@/' ici : ce module est aussi chargé
@@ -33,7 +35,4 @@ function createPrismaClient() {
 }
 
 export const prisma = globalForPrisma.__ilotPrisma ?? createPrismaClient();
-
-if (process.env.NODE_ENV !== 'production') {
-  globalForPrisma.__ilotPrisma = prisma;
-}
+globalForPrisma.__ilotPrisma = prisma;

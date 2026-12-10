@@ -28,4 +28,7 @@ export const PRIVATE_PATHS = [
   '/payments',
   '/vault',
   '/help',
+  '/account',
+  '/leaderboards',
+  '/friends',
 ];

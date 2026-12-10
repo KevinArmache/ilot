@@ -110,6 +110,7 @@ export default async function IslandPage() {
         shopToPlace: island?.shopToPlace ?? [],
         celebrateKey: lastDeposit?.id ?? null,
       }}
+      leaderboards={{ intlLocale: intlLocales[locale], hasCity: Boolean(profile.cityId) }}
       shop={
         shop
           ? {

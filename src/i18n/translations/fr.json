@@ -658,5 +658,211 @@
         "missing": "Aucun code PIN enregistré sur ce compte. Contacte l’assistance."
       }
     }
+  },
+  "leaderboards": {
+    "open": "Classement",
+    "title": "Classements",
+    "lead": "Aucun montant n’est affiché : seulement des semaines, des paliers et des niveaux.",
+    "tabsLabel": "Choisir un classement",
+    "tabs": {
+      "streak": "Régularité",
+      "month": "Le mois",
+      "island": "Grands îlots",
+      "friends": "Entre amis"
+    },
+    "scopesLabel": "Zone du classement",
+    "scopes": {
+      "africa": "Afrique",
+      "country": "Mon pays",
+      "city": "Ma ville"
+    },
+    "boardsLabel": "Score entre amis",
+    "hints": {
+      "streak": "Semaines d’affilée avec au moins un dépôt.",
+      "month": "Petits paliers franchis depuis le 1er du mois.",
+      "island": "Niveau de l’île, en grands paliers."
+    },
+    "units": {
+      "streak": {
+        "one": "{count} semaine",
+        "other": "{count} semaines"
+      },
+      "month": {
+        "one": "{count} palier",
+        "other": "{count} paliers"
+      },
+      "island": {
+        "one": "{count} grand palier",
+        "other": "{count} grands paliers"
+      }
+    },
+    "ordinal": {
+      "one": "{rank}er",
+      "two": "{rank}ᵉ",
+      "few": "{rank}ᵉ",
+      "many": "{rank}ᵉ",
+      "zero": "{rank}ᵉ",
+      "other": "{rank}ᵉ"
+    },
+    "me": "Toi",
+    "yourPlace": "Ta place : {rank}",
+    "wouldBe": "Tu serais {rank}. Personne d’autre ne le voit.",
+    "join": "Apparaître dans le classement",
+    "noScore": {
+      "streak": "Un dépôt cette semaine lance ta série.",
+      "month": "Franchis un petit palier ce mois-ci pour entrer dans ce classement.",
+      "island": "Ton premier grand palier te fera entrer dans ce classement."
+    },
+    "empty": "Personne ici pour l’instant.",
+    "emptyFriends": "Invite des amis pour vous comparer, sans jamais montrer d’argent.",
+    "addFriends": "Inviter un ami",
+    "noCity": "Choisis ta ville dans ton compte pour voir ce classement.",
+    "chooseCity": "Choisir ma ville",
+    "loading": "Chargement du classement…",
+    "error": "Le classement n’a pas pu s’afficher. Réessaie dans un instant.",
+    "tooMany": "Trop de demandes. Attends une minute puis réessaie.",
+    "retry": "Réessayer",
+    "gained": {
+      "one": "+{count} place",
+      "other": "+{count} places"
+    },
+    "gainedLabel": {
+      "one": "Tu as gagné {count} place",
+      "other": "Tu as gagné {count} places"
+    },
+    "islandOf": "Île de {name}",
+    "account": "Mon compte",
+    "close": "Fermer"
+  },
+  "consent": {
+    "metaTitle": "Apparaître dans les classements",
+    "title": "Apparaître dans les classements",
+    "lead": "Les classements publics comparent les épargnants sans jamais montrer d’argent. C’est toi qui choisis d’y apparaître.",
+    "visibleTitle": "Ce que les autres verront",
+    "visible": [
+      "Ton pseudonyme : {pseudonym}",
+      "Une image fixe de ton île, sans visite possible",
+      "Ton score : semaines d’affilée, paliers du mois ou niveau de l’île",
+      "Ta ville, seulement si tu le choisis"
+    ],
+    "hiddenTitle": "Ce qui reste privé",
+    "hidden": ["Tes montants : solde, record, dépôts et retraits", "Ton nom et ton numéro mobile money"],
+    "showCity": "Afficher aussi ma ville ({city})",
+    "noCity": "Tu n’as pas choisi de ville : elle ne sera pas affichée.",
+    "grant": "J’accepte d’apparaître",
+    "pending": "Enregistrement…",
+    "grantedTitle": "Tu apparais dans les classements publics.",
+    "granted": "Tu peux retirer ton accord quand tu veux : tu disparais aussitôt des classements publics.",
+    "cityShown": "Ta ville est affichée.",
+    "cityHidden": "Ta ville n’est pas affichée.",
+    "showCityAction": "Afficher ma ville",
+    "hideCityAction": "Masquer ma ville",
+    "revoke": "Ne plus apparaître",
+    "revoked": "C’est fait : tu n’apparais plus dans les classements publics. Tu vois toujours ta place, et personne d’autre ne la voit.",
+    "friendsNote": "Le classement entre amis ne dépend pas de cet accord : il montre ton prénom à tes amis seulement.",
+    "pseudonymLink": "Changer de pseudonyme",
+    "errors": {
+      "tooMany": "Trop d’essais. Attends une minute puis réessaie.",
+      "expiredForm": "Ce formulaire a expiré. Recharge la page."
+    }
+  },
+  "myAccount": {
+    "metaTitle": "Mon compte",
+    "title": "Mon compte",
+    "lead": "Ton pseudonyme, ta ville, ton accord pour les classements et tes amis.",
+    "open": "Mon compte",
+    "profile": {
+      "title": "Profil",
+      "name": "Nom complet",
+      "currency": "Monnaie et pays",
+      "number": "Numéro mobile money"
+    },
+    "pseudonym": {
+      "title": "Pseudonyme",
+      "label": "Ton pseudonyme",
+      "hint": "3 à 24 caractères : lettres, chiffres, tiret ou souligné. C’est le nom que les autres voient dans les classements.",
+      "save": "Enregistrer",
+      "pending": "Enregistrement…",
+      "saved": "Pseudonyme enregistré.",
+      "errors": {
+        "length": "Ton pseudonyme doit faire de 3 à 24 caractères.",
+        "characters": "Utilise seulement des lettres, des chiffres, des tirets ou des soulignés, sans espace.",
+        "digits": "Pas plus de 4 chiffres d’affilée : un pseudonyme ne doit pas ressembler à un numéro.",
+        "blocked": "Ce pseudonyme n’est pas permis. Choisis-en un autre.",
+        "taken": "Ce pseudonyme est déjà pris. Choisis-en un autre."
+      }
+    },
+    "city": {
+      "title": "Ma ville",
+      "label": "Ville",
+      "none": "Je préfère ne pas le dire",
+      "hint": "Elle sert au classement « Ma ville ». Les autres ne la voient que si tu l’acceptes.",
+      "save": "Enregistrer",
+      "pending": "Enregistrement…",
+      "saved": "Ville enregistrée.",
+      "invalid": "Choisis une ville de ton pays."
+    },
+    "consent": {
+      "title": "Classements publics",
+      "on": "Tu apparais dans les classements publics.",
+      "off": "Tu n’apparais pas dans les classements publics. Tu vois quand même ta place, et personne d’autre ne la voit.",
+      "manage": "Gérer mon accord",
+      "join": "Apparaître dans les classements"
+    },
+    "friends": {
+      "title": "Mes amis",
+      "lead": "Entre amis, vous voyez vos prénoms et vos scores. Jamais vos montants ni vos numéros.",
+      "count": "{count} sur {max}",
+      "empty": "Pas encore d’amis. Crée un lien et envoie-le à quelqu’un que tu connais.",
+      "since": "Amis depuis le {date}",
+      "remove": "Retirer",
+      "removeLabel": "Retirer {name} de mes amis",
+      "pending": "…",
+      "invite": "Créer un lien d’ami",
+      "invitePending": "Création…",
+      "inviteReady": "Ton lien est prêt. Il sert une seule fois et expire le {date}.",
+      "inviteWarning": "Envoie-le seulement à quelqu’un que tu connais.",
+      "linkLabel": "Lien d’ami",
+      "copy": "Copier",
+      "copied": "Lien copié.",
+      "share": "Partager",
+      "shareTitle": "Deviens mon ami sur Îlot",
+      "shareText": "Rejoins-moi sur Îlot : on compare nos séries d’épargne, sans jamais montrer d’argent."
+    },
+    "errors": {
+      "tooMany": "Trop d’essais. Attends une minute puis réessaie.",
+      "expiredForm": "Ce formulaire a expiré. Recharge la page.",
+      "not_found": "Cette amitié n’existe plus.",
+      "no_profile": "Termine d’abord ton premier réglage."
+    }
+  },
+  "friendInvite": {
+    "metaTitle": "Invitation d’un ami",
+    "metaDescription": "Un ami t’invite sur Îlot, la tirelire qui fait grandir ton île.",
+    "title": "{name} t’invite à devenir son ami",
+    "invalidTitle": "Lien d’ami",
+    "lead": "Entre amis, vous voyez vos prénoms et vos scores d’épargne : semaines d’affilée, paliers du mois et niveau de l’île. Jamais vos montants.",
+    "accept": "Accepter",
+    "pending": "Un instant…",
+    "signIn": "Se connecter pour accepter",
+    "signUpLead": "Pas encore de compte ? Crée-le, fais ton premier réglage, puis rouvre ce lien.",
+    "signUp": "Créer un compte",
+    "onboarding": "Termine d’abord ton premier réglage, puis rouvre ce lien.",
+    "onboardingLink": "Faire mon premier réglage",
+    "done": "C’est fait : {name} et toi êtes amis.",
+    "toIsland": "Aller à mon île",
+    "toAccount": "Voir mes amis",
+    "states": {
+      "not_found": "Ce lien n’existe pas ou n’est plus valable.",
+      "expired": "Ce lien a expiré. Demande un nouveau lien à {name}.",
+      "used": "Ce lien a déjà servi. Demande un nouveau lien à {name}.",
+      "self": "C’est ton propre lien : envoie-le à un ami.",
+      "already_friends": "{name} et toi êtes déjà amis.",
+      "limit": "Le nombre maximal d’amis est atteint.",
+      "no_profile": "Termine d’abord ton premier réglage, puis rouvre ce lien."
+    },
+    "errors": {
+      "tooMany": "Trop d’essais. Attends une minute puis réessaie."
+    }
   }
 }

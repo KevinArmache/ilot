@@ -7,6 +7,7 @@ import { APIError } from 'better-auth/api';
 import { auth } from '@/lib/auth';
 import { consumeRateLimit } from '@/lib/rate-limit';
 import { clientIp } from '@/lib/request';
+import { safeReturnPath } from '@/lib/return-path';
 import { fillTemplate } from '@/lib/email';
 import { getTranslations } from '@/i18n/server';
 
@@ -119,7 +120,8 @@ export async function signInAction(_previousState, formData) {
   if (result && 'twoFactorRedirect' in result && result.twoFactorRedirect) {
     return { error: t.errors.twoFactor, values };
   }
-  redirect('/island');
+  // Retour vers un lien d'ami ouvert avant la connexion, sinon vers l'île.
+  redirect(safeReturnPath(text(formData, 'next')) ?? '/island');
 }
 
 /**

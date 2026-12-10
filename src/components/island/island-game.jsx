@@ -5,6 +5,7 @@ import { Component, useEffect, useMemo, useOptimistic, useState, useTransition }
 import { moveItemAction, placeItemAction, placeShopItemAction } from '@/actions/island';
 import { buttonClasses } from '@/components/ui/button';
 import { IslandMark } from '@/components/site/island-mark';
+import { LeaderboardPanel } from '@/components/leaderboards/leaderboard-panel';
 import { ShopPanel } from '@/components/shop/shop-panel';
 import { buildableCells, createIsland } from '@/lib/island/terrain';
 import { cellKey } from '@/lib/island/placement';
@@ -104,12 +105,27 @@ const roundButton =
  *     available: string,
  *     copy: import('@/components/shop/shop-panel').ShopPanelCopy,
  *   } | null,
+ *   leaderboards: {
+ *     copy: import('@/components/leaderboards/leaderboard-panel').LeaderboardCopy,
+ *     intlLocale: string,
+ *     hasCity: boolean,
+ *   },
  *   celebrateKey: string | null,
  *   copy: SceneCopy,
  *   panels: { house: import('react').ReactNode, vault: import('react').ReactNode },
  * }} props
  */
-export function IslandGame({ island, toPlace, freeKinds, shopToPlace, shop, celebrateKey, copy, panels }) {
+export function IslandGame({
+  island,
+  toPlace,
+  freeKinds,
+  shopToPlace,
+  shop,
+  leaderboards,
+  celebrateKey,
+  copy,
+  panels,
+}) {
   const placing = useIslandStore((state) => state.placing);
   const cell = useIslandStore((state) => state.cell);
   const rotation = useIslandStore((state) => state.rotation);
@@ -386,6 +402,13 @@ export function IslandGame({ island, toPlace, freeKinds, shopToPlace, shop, cele
               onBought={onBought}
             />
           ) : null
+        ) : panel === 'leaderboards' ? (
+          <LeaderboardPanel
+            copy={leaderboards.copy}
+            intlLocale={leaderboards.intlLocale}
+            hasCity={leaderboards.hasCity}
+            onClose={() => useIslandStore.getState().openPanel(null)}
+          />
         ) : panel ? (
           <section className="pointer-events-auto w-full max-w-md rounded-[var(--radius-card)] border border-line bg-white/95 p-4 shadow-[0_20px_40px_-20px_rgb(7_59_76/0.5)] backdrop-blur">
             {panels[panel]}

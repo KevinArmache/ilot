@@ -655,5 +655,211 @@
         "missing": "No PIN code on this account. Please contact support."
       }
     }
+  },
+  "leaderboards": {
+    "open": "Rankings",
+    "title": "Rankings",
+    "lead": "No amount is ever shown: only weeks, milestones and levels.",
+    "tabsLabel": "Choose a ranking",
+    "tabs": {
+      "streak": "Regularity",
+      "month": "This month",
+      "island": "Big islands",
+      "friends": "Friends"
+    },
+    "scopesLabel": "Ranking area",
+    "scopes": {
+      "africa": "Africa",
+      "country": "My country",
+      "city": "My city"
+    },
+    "boardsLabel": "Score among friends",
+    "hints": {
+      "streak": "Weeks in a row with at least one deposit.",
+      "month": "Small milestones reached since the 1st of the month.",
+      "island": "Island level, in big milestones."
+    },
+    "units": {
+      "streak": {
+        "one": "{count} week",
+        "other": "{count} weeks"
+      },
+      "month": {
+        "one": "{count} milestone",
+        "other": "{count} milestones"
+      },
+      "island": {
+        "one": "{count} big milestone",
+        "other": "{count} big milestones"
+      }
+    },
+    "ordinal": {
+      "one": "{rank}st",
+      "two": "{rank}nd",
+      "few": "{rank}rd",
+      "many": "{rank}th",
+      "zero": "{rank}th",
+      "other": "{rank}th"
+    },
+    "me": "You",
+    "yourPlace": "Your place: {rank}",
+    "wouldBe": "You would be {rank}. Only you can see this.",
+    "join": "Appear in the ranking",
+    "noScore": {
+      "streak": "A deposit this week starts your streak.",
+      "month": "Reach a small milestone this month to enter this ranking.",
+      "island": "Your first big milestone will put you in this ranking."
+    },
+    "empty": "Nobody here yet.",
+    "emptyFriends": "Invite friends to compare, without ever showing money.",
+    "addFriends": "Invite a friend",
+    "noCity": "Choose your city in your account to see this ranking.",
+    "chooseCity": "Choose my city",
+    "loading": "Loading the ranking…",
+    "error": "The ranking could not be shown. Try again in a moment.",
+    "tooMany": "Too many requests. Wait a minute, then try again.",
+    "retry": "Try again",
+    "gained": {
+      "one": "+{count} place",
+      "other": "+{count} places"
+    },
+    "gainedLabel": {
+      "one": "You moved up {count} place",
+      "other": "You moved up {count} places"
+    },
+    "islandOf": "Island of {name}",
+    "account": "My account",
+    "close": "Close"
+  },
+  "consent": {
+    "metaTitle": "Appear in the rankings",
+    "title": "Appear in the rankings",
+    "lead": "Public rankings compare savers without ever showing money. You decide whether you appear.",
+    "visibleTitle": "What others will see",
+    "visible": [
+      "Your nickname: {pseudonym}",
+      "A still picture of your island, which nobody can visit",
+      "Your score: weeks in a row, milestones this month or island level",
+      "Your city, only if you choose so"
+    ],
+    "hiddenTitle": "What stays private",
+    "hidden": ["Your amounts: balance, record, deposits and withdrawals", "Your name and your mobile money number"],
+    "showCity": "Also show my city ({city})",
+    "noCity": "You have not chosen a city: none will be shown.",
+    "grant": "I agree to appear",
+    "pending": "Saving…",
+    "grantedTitle": "You appear in the public rankings.",
+    "granted": "You can withdraw your consent at any time: you disappear from the public rankings at once.",
+    "cityShown": "Your city is shown.",
+    "cityHidden": "Your city is not shown.",
+    "showCityAction": "Show my city",
+    "hideCityAction": "Hide my city",
+    "revoke": "Stop appearing",
+    "revoked": "Done: you no longer appear in the public rankings. You still see your place, just for you.",
+    "friendsNote": "The friends ranking does not depend on this consent: it shows your first name to your friends only.",
+    "pseudonymLink": "Change my nickname",
+    "errors": {
+      "tooMany": "Too many attempts. Wait a minute, then try again.",
+      "expiredForm": "This form has expired. Reload the page."
+    }
+  },
+  "myAccount": {
+    "metaTitle": "My account",
+    "title": "My account",
+    "lead": "Your nickname, your city, your consent for the rankings and your friends.",
+    "open": "My account",
+    "profile": {
+      "title": "Profile",
+      "name": "Full name",
+      "currency": "Currency and country",
+      "number": "Mobile money number"
+    },
+    "pseudonym": {
+      "title": "Nickname",
+      "label": "Your nickname",
+      "hint": "3 to 24 characters: letters, digits, hyphen or underscore. This is the name others see in the rankings.",
+      "save": "Save",
+      "pending": "Saving…",
+      "saved": "Nickname saved.",
+      "errors": {
+        "length": "Your nickname must be 3 to 24 characters long.",
+        "characters": "Use only letters, digits, hyphens or underscores, with no spaces.",
+        "digits": "No more than 4 digits in a row: a nickname must not look like a phone number.",
+        "blocked": "This nickname is not allowed. Choose another one.",
+        "taken": "This nickname is already taken. Choose another one."
+      }
+    },
+    "city": {
+      "title": "My city",
+      "label": "City",
+      "none": "I prefer not to say",
+      "hint": "It is used for the “My city” ranking. Others only see it if you agree.",
+      "save": "Save",
+      "pending": "Saving…",
+      "saved": "City saved.",
+      "invalid": "Choose a city in your country."
+    },
+    "consent": {
+      "title": "Public rankings",
+      "on": "You appear in the public rankings.",
+      "off": "You do not appear in the public rankings. You still see your place, just for you.",
+      "manage": "Manage my consent",
+      "join": "Appear in the rankings"
+    },
+    "friends": {
+      "title": "My friends",
+      "lead": "Among friends, you see each other’s first names and scores. Never your amounts or numbers.",
+      "count": "{count} of {max}",
+      "empty": "No friends yet. Create a link and send it to someone you know.",
+      "since": "Friends since {date}",
+      "remove": "Remove",
+      "removeLabel": "Remove {name} from my friends",
+      "pending": "…",
+      "invite": "Create a friend link",
+      "invitePending": "Creating…",
+      "inviteReady": "Your link is ready. It works once and expires on {date}.",
+      "inviteWarning": "Only send it to someone you know.",
+      "linkLabel": "Friend link",
+      "copy": "Copy",
+      "copied": "Link copied.",
+      "share": "Share",
+      "shareTitle": "Be my friend on Îlot",
+      "shareText": "Join me on Îlot: we compare our savings streaks, without ever showing money."
+    },
+    "errors": {
+      "tooMany": "Too many attempts. Wait a minute, then try again.",
+      "expiredForm": "This form has expired. Reload the page.",
+      "not_found": "This friendship no longer exists.",
+      "no_profile": "Finish your first setup first."
+    }
+  },
+  "friendInvite": {
+    "metaTitle": "Friend invitation",
+    "metaDescription": "A friend invites you to Îlot, the savings box that grows your island.",
+    "title": "{name} invites you to be friends",
+    "invalidTitle": "Friend link",
+    "lead": "Among friends, you see each other’s first names and savings scores: weeks in a row, milestones this month and island level. Never your amounts.",
+    "accept": "Accept",
+    "pending": "One moment…",
+    "signIn": "Sign in to accept",
+    "signUpLead": "No account yet? Create one, finish your first setup, then open this link again.",
+    "signUp": "Create an account",
+    "onboarding": "Finish your first setup first, then open this link again.",
+    "onboardingLink": "Do my first setup",
+    "done": "Done: you and {name} are now friends.",
+    "toIsland": "Go to my island",
+    "toAccount": "See my friends",
+    "states": {
+      "not_found": "This link does not exist or is no longer valid.",
+      "expired": "This link has expired. Ask {name} for a new one.",
+      "used": "This link has already been used. Ask {name} for a new one.",
+      "self": "This is your own link: send it to a friend.",
+      "already_friends": "You and {name} are already friends.",
+      "limit": "The maximum number of friends has been reached.",
+      "no_profile": "Finish your first setup first, then open this link again."
+    },
+    "errors": {
+      "tooMany": "Too many attempts. Wait a minute, then try again."
+    }
   }
 }

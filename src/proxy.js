@@ -3,7 +3,8 @@ import { getSessionCookie } from 'better-auth/cookies';
 
 // Proxy (le « middleware » de Next.js 16) : premier filtre, optimiste.
 // Sans cookie de session : /admin renvoie vers la connexion du panel, l'espace joueur
-// (île, premier réglage, dépôt, retrait, paiements, coffre-fort, aide) vers la connexion des joueurs.
+// (île, premier réglage, dépôt, retrait, paiements, coffre-fort, aide, compte, accord pour les
+// classements) vers la connexion des joueurs. Un lien d'ami (/friends/…) s'ouvre sans session.
 // La vraie vérification (session valide, rôle, profil) est faite côté serveur par
 // src/lib/dal.js dans chaque page et chaque action.
 const ADMIN_SIGN_IN = '/admin/sign-in';
@@ -39,5 +40,7 @@ export const config = {
     '/vault',
     '/help',
     '/help/:path*',
+    '/account',
+    '/leaderboards/:path*',
   ],
 };

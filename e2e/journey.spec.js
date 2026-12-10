@@ -157,6 +157,128 @@ test('un joueur débloque un objet de la boutique, l’achète et le pose', asyn
   await expectNoOverflow(page);
 });
 
+test('un joueur accepte d’apparaître au classement, invite un ami, puis retire son accord', async ({
+  page,
+  browser,
+}, testInfo) => {
+  test.setTimeout(240_000);
+  const project = testInfo.project.name;
+  await signUpPlayer(page, `e2e-board-${project}@ilot.test`);
+
+  // Un dépôt de 30 000 FC : 3 petits paliers ce mois-ci et une semaine de série.
+  await deposit(page, '30000', /30\s600\sFC/);
+
+  // Sans accord, le joueur voit sa place pour lui seul.
+  await page.getByRole('button', { name: 'Classement' }).click();
+  const board = page.getByRole('region', { name: 'Classements' });
+  await expect(board.getByText(/^Tu serais \d+(er|ᵉ)\./)).toBeVisible();
+  await board.getByRole('button', { name: 'Le mois' }).click();
+  await expect(board.getByText(/^Tu serais \d+(er|ᵉ)\./)).toBeVisible();
+  await expectNoOverflow(page);
+
+  // Réponses de l'API : ni montant, ni nom complet, ni numéro (D14).
+  for (const [boardName, scope] of [
+    ['streak', 'africa'],
+    ['month', 'country'],
+    ['island', 'africa'],
+    ['month', 'friends'],
+  ]) {
+    const response = await page.request.get(`/api/leaderboards?board=${boardName}&scope=${scope}`);
+    expect(response.status()).toBe(200);
+    expect(response.headers()['cache-control']).toContain('no-store');
+    const text = await response.text();
+    expect(text).not.toMatch(/30000|30600|FC|Mbuyi|812345678|legalName|record|amount|balance/i);
+    const body = JSON.parse(text);
+    for (const row of body.rows) {
+      expect(Object.keys(row).sort()).toEqual(['city', 'island', 'me', 'name', 'rank', 'score']);
+      expect(Object.keys(row.island).sort()).toEqual(['bigCount', 'extraFloors', 'level', 'seed']);
+    }
+  }
+
+  // Accord explicite, sur un écran qui dit ce qui sera visible.
+  await board.getByRole('link', { name: 'Apparaître dans le classement' }).click();
+  await expect(page).toHaveURL(/\/leaderboards\/consent$/);
+  await expect(page.getByRole('heading', { name: 'Ce que les autres verront' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Ce qui reste privé' })).toBeVisible();
+  await expectNoOverflow(page);
+  await page.getByRole('button', { name: 'J’accepte d’apparaître' }).click();
+  await expect(page.getByText('Tu apparais dans les classements publics.')).toBeVisible();
+
+  // Le joueur figure maintenant dans le classement, mis en avant.
+  await page.goto('/island');
+  await page.getByRole('button', { name: 'Classement' }).click();
+  await board.getByRole('button', { name: 'Le mois' }).click();
+  await expect(board.getByText(/^Ta place : \d+(er|ᵉ)/)).toBeVisible();
+  const mine = board.locator('[aria-current="true"]');
+  await expect(mine).toContainText('Toi');
+  await expect(mine).toContainText('3 paliers');
+
+  // Pseudonyme et lien d'ami, depuis le compte.
+  await page.goto('/account');
+  await visible(page.getByLabel('Ton pseudonyme')).fill('12345678');
+  await page.getByRole('button', { name: 'Enregistrer' }).first().click();
+  await expect(page.getByText('Pas plus de 4 chiffres d’affilée', { exact: false })).toBeVisible();
+  const pseudonym = `Lagon-${project}`;
+  await visible(page.getByLabel('Ton pseudonyme')).fill(pseudonym);
+  await page.getByRole('button', { name: 'Enregistrer' }).first().click();
+  await expect(page.getByText('Pseudonyme enregistré.')).toBeVisible();
+  await page.getByRole('button', { name: 'Créer un lien d’ami' }).click();
+  const link = await page.getByLabel('Lien d’ami').inputValue();
+  expect(link).toMatch(/\/friends\/[A-Za-z0-9_-]{43}$/);
+  await expectNoOverflow(page);
+
+  // L'ami ouvre le lien sans session, se connecte, fait son premier réglage, puis accepte.
+  const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch, baseURL } = testInfo.project.use;
+  const friendContext = await browser.newContext({
+    viewport,
+    userAgent,
+    deviceScaleFactor,
+    isMobile,
+    hasTouch,
+    baseURL,
+  });
+  const friend = await friendContext.newPage();
+  const invitePath = new URL(link).pathname;
+  await friend.goto(invitePath);
+  await expect(friend.getByRole('heading', { name: 'Awa t’invite à devenir son ami' })).toBeVisible();
+  await friend.getByRole('link', { name: 'Se connecter pour accepter' }).click();
+  await expect(friend).toHaveURL(/\/sign-in\?next=/);
+  await friend.getByLabel('E-mail').fill(`e2e-friend-${project}@ilot.test`);
+  await friend.getByLabel('Mot de passe').fill(PASSWORD);
+  await friend.getByRole('button', { name: 'Se connecter' }).click();
+  await expect(friend).toHaveURL((url) => url.pathname === invitePath);
+  await friend.getByRole('link', { name: 'Faire mon premier réglage' }).click();
+  await expect(friend).toHaveURL(/\/onboarding$/);
+  await onboard(friend, 'Jean Lukusa');
+  await friend.goto(invitePath);
+  await friend.getByRole('button', { name: 'Accepter' }).click();
+  await expect(friend.getByText('C’est fait : Awa et toi êtes amis.')).toBeVisible();
+  await expectNoOverflow(friend);
+  await friend.goto(invitePath);
+  await expect(friend.getByText('Ce lien a déjà servi', { exact: false })).toBeVisible();
+  await friendContext.close();
+
+  // Entre amis : prénoms seulement.
+  await page.goto('/island');
+  await page.getByRole('button', { name: 'Classement' }).click();
+  await board.getByRole('button', { name: 'Entre amis' }).click();
+  const friendsScore = board.getByRole('group', { name: 'Score entre amis' });
+  await expect(friendsScore).toBeVisible();
+  await expect(board.locator('[aria-current="true"]')).toContainText('Awa');
+  await friendsScore.getByRole('button', { name: 'Grands îlots' }).click();
+  await expect(board.getByText('Ton premier grand palier', { exact: false })).toBeVisible();
+
+  // Retrait de l'accord en un geste : le joueur disparaît aussitôt des classements publics.
+  await page.goto('/leaderboards/consent');
+  await page.getByRole('button', { name: 'Ne plus apparaître' }).click();
+  await expect(page.getByText('tu n’apparais plus dans les classements publics', { exact: false })).toBeVisible();
+  const after = await page.request.get('/api/leaderboards?board=month&scope=africa');
+  expect(JSON.stringify((await after.json()).rows)).not.toContain(pseudonym);
+
+  await page.goto('/account');
+  await expect(page.getByText('Jean', { exact: true })).toBeVisible();
+});
+
 /**
  * Connexion d'un joueur de test, puis premier réglage : il arrive sur son île.
  *
@@ -170,16 +292,24 @@ async function signUpPlayer(page, email) {
   await page.getByLabel('Mot de passe').fill(PASSWORD);
   await page.getByRole('button', { name: 'Se connecter' }).click();
   await expect(page).toHaveURL(/\/onboarding$/);
+  await onboard(page, 'Awa Mbuyi');
+}
 
-  // Premier réglage : la RDC est le seul pays ouvert, elle est déjà choisie.
+/**
+ * Premier réglage : la RDC est le seul pays ouvert, elle est déjà choisie.
+ *
+ * @param {import('@playwright/test').Page} page
+ * @param {string} name
+ */
+async function onboard(page, name) {
   await expect(page.getByLabel('Pays')).toHaveValue('CD');
-  await page.getByLabel('Nom complet').fill('Awa Mbuyi');
+  await page.getByLabel('Nom complet').fill(name);
   await page.getByLabel('Numéro mobile money').fill('081 234 5678');
   await page.getByLabel('Code PIN (4 chiffres)').fill('2580');
   await page.getByLabel('Confirme le code PIN').fill('2580');
   await page.getByRole('button', { name: 'Valider' }).click();
   await expect(page).toHaveURL(/\/island$/);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Bonjour Awa');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Bonjour ${name.split(' ')[0]}`);
 }
 
 /**

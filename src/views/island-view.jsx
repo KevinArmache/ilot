@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { signOutAction } from '@/actions/account';
 import { IslandGame } from '@/components/island/island-game';
-import { ShopButton } from '@/components/shop/shop-button';
+import { PanelButton } from '@/components/island/panel-button';
 import { LanguageSwitcher } from '@/components/site/language-switcher';
 import { Button, buttonClasses } from '@/components/ui/button';
 
@@ -33,6 +33,7 @@ import { Button, buttonClasses } from '@/components/ui/button';
  *     available: string,
  *     copy: import('@/components/shop/shop-panel').ShopPanelCopy,
  *   } | null,
+ *   leaderboards: { intlLocale: string, hasCity: boolean },
  * }} props
  */
 export function IslandView({
@@ -49,6 +50,7 @@ export function IslandView({
   payments,
   scene,
   shop,
+  leaderboards,
 }) {
   const { island } = t;
   const card =
@@ -64,6 +66,7 @@ export function IslandView({
         freeKinds={scene.freeKinds}
         shopToPlace={scene.shopToPlace}
         shop={shop}
+        leaderboards={{ copy: t.leaderboards, ...leaderboards }}
         celebrateKey={scene.celebrateKey}
         copy={/** @type {import('@/components/island/island-game').SceneCopy} */ (island.scene)}
         panels={{
@@ -169,7 +172,14 @@ export function IslandView({
                     </ul>
                   </section>
                 ) : null}
-                <div className="mt-4 flex items-center justify-between gap-3 border-t border-line pt-3">
+                <Link
+                  href="/account"
+                  className="mt-4 flex items-center justify-between border-t border-line pt-3 text-sm font-semibold text-lagoon-deep hover:text-lagoon"
+                >
+                  {t.myAccount.open}
+                  <span aria-hidden="true">›</span>
+                </Link>
+                <div className="mt-3 flex items-center justify-between gap-3 border-t border-line pt-3">
                   <LanguageSwitcher locale={locale} label={t.locale.label} />
                   <form action={signOutAction}>
                     <button
@@ -190,7 +200,8 @@ export function IslandView({
             <span>{island.vault.title}</span>
             {vault.locked ? <span className="tabular-nums">{vault.locked}</span> : null}
           </Link>
-          {shop ? <ShopButton label={t.shop.open} className={`pointer-events-auto ${pill}`} /> : null}
+          {shop ? <PanelButton panel="shop" label={t.shop.open} className={`pointer-events-auto ${pill}`} /> : null}
+          <PanelButton panel="leaderboards" label={t.leaderboards.open} className={`pointer-events-auto ${pill}`} />
           {vault.emergency ? <p className={`pointer-events-auto ${pill} text-alert`}>{vault.emergency}</p> : null}
           {testMode ? <p className={`pointer-events-auto ${pill} bg-sand/90 text-ink`}>{testMode}</p> : null}
         </div>

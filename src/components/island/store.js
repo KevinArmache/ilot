@@ -11,7 +11,7 @@ import { create } from 'zustand';
  * @typedef {{ mode: 'place', kind: string }
  *   | { mode: 'move', itemId: string, kind: string }
  *   | { mode: 'shop', purchaseId: string, kind: string }} Placing
- * @typedef {'house' | 'vault' | 'shop' | null} Panel
+ * @typedef {'house' | 'vault' | 'shop' | 'leaderboards' | null} Panel
  *
  * @typedef {object} IslandSceneState
  * @property {number} turns quarts de tour de la caméra

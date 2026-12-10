@@ -209,6 +209,32 @@ Règles qui en découlent :
 - **Fête** : au retour sur l'île après un dépôt réussi (moins d'un jour, une fois par appareil),
   des pièces tombent, le chien saute, les oiseaux s'envolent et les feux d'artifice partent.
 
+## Classements
+
+- **Trois scores** (`src/lib/leaderboards/service.js`), calculés dans la base à chaque lecture :
+  semaines d'affilée avec un dépôt du joueur lui-même (au-dessus d'un minimum par monnaie,
+  réglage `leaderboards.streakMinDeposit`), petits paliers franchis depuis le 1er du mois
+  (nouveaux records seulement) et grands paliers (niveau de l'île). Semaines et mois suivent
+  l'heure du pays de chaque joueur. Égalité : le premier arrivé au score passe devant.
+- **Quatre classements**, pour l'Afrique, le pays ou la ville, plus « Entre amis » avec les
+  trois scores. Panneau « Classement » sur l'île (`src/components/leaderboards/`), données lues
+  sur `GET /api/leaderboards` : rang, pseudonyme (prénom entre amis), ville si le joueur l'accepte,
+  score et miniature de l'île. **Jamais de montant, de nom complet ni de numéro** (vérifié par
+  les tests en base et par le parcours e2e).
+- **Accord** (`/leaderboards/consent`) : désactivé pour tout nouveau compte. L'écran dit ce qui
+  sera visible, puis « J'accepte d'apparaître » ; la ville est une case jamais cochée d'avance.
+  Le retrait se fait en un geste. Chaque accord et chaque retrait sont gardés dans
+  `leaderboard_consent` (table en ajout seul) ; la base refuse toute autre façon de rendre un
+  profil public. Sans accord, le joueur voit sa place pour lui seul (« Tu serais 12ᵉ »).
+- **Compte** (`/account`) : pseudonyme (3 à 24 caractères, jamais 5 chiffres de suite, mots
+  refusés dans `leaderboards.blockedWords`), ville, accord et amis.
+- **Amis** : lien à usage unique valable 7 jours (`friends.inviteHours`), seule son empreinte
+  est gardée. Celui qui l'ouvre sans session se connecte et revient sur le lien
+  (`/sign-in?next=`, limité aux liens d'ami). Chacun peut retirer l'amitié ; 200 amis au plus
+  (`friends.maxFriends`).
+- **Exclusion** : un administrateur peut exclure un compte des classements publics, avec un motif
+  (table `leaderboard_exclusion`, écran prévu avec le panel).
+
 ## Ajouter une migration
 
 1. Modifier `prisma/schema.prisma`.
