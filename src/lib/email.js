@@ -27,13 +27,17 @@ export const devOutbox = (globalForEmail.__ilotEmailOutbox ??= []);
  */
 export function smtpOptions(env) {
   const port = Number(env.SMTP_PORT || 587);
+  let pass = env.SMTP_PASSWORD ?? '';
+  // Gmail affiche le mot de passe d'application en 4 groupes de 4 lettres : les espaces copiés
+  // avec lui ne font pas partie du mot de passe.
+  if (env.SMTP_HOST?.toLowerCase() === 'smtp.gmail.com') pass = pass.replace(/\s+/g, '');
   return {
     host: env.SMTP_HOST,
     port,
     // 465 : TLS dès la connexion ; 587 et les autres : STARTTLS exigé, jamais en clair.
     secure: port === 465,
     requireTLS: port !== 465,
-    auth: env.SMTP_USER ? { user: env.SMTP_USER, pass: env.SMTP_PASSWORD ?? '' } : undefined,
+    auth: env.SMTP_USER ? { user: env.SMTP_USER, pass } : undefined,
     connectionTimeout: 10_000,
     greetingTimeout: 10_000,
     socketTimeout: 15_000,

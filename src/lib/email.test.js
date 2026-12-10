@@ -104,6 +104,18 @@ describe('smtpOptions', () => {
       requireTLS: true,
     });
   });
+
+  it('retire les espaces du mot de passe d’application Gmail, pas des autres serveurs', () => {
+    const gmail = smtpOptions({
+      SMTP_HOST: 'smtp.gmail.com',
+      SMTP_PORT: '465',
+      SMTP_USER: 'ilot.app@gmail.com',
+      SMTP_PASSWORD: 'abcd efgh ijkl mnop',
+    });
+    expect(gmail.auth).toEqual({ user: 'ilot.app@gmail.com', pass: 'abcdefghijklmnop' });
+    const other = smtpOptions({ SMTP_HOST: 'smtp.example.com', SMTP_USER: 'u', SMTP_PASSWORD: 'a b' });
+    expect(other.auth).toEqual({ user: 'u', pass: 'a b' });
+  });
 });
 
 describe('sendAccountEmail', () => {

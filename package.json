@@ -23,6 +23,7 @@
     "db:studio": "prisma studio",
     "auth:generate": "auth generate --config src/lib/auth.js --output prisma/schema.prisma --yes",
     "auth:create-admin": "auth create-admin --config src/lib/auth.js",
+    "email:check": "node scripts/check-email.mjs",
     "icons:generate": "node scripts/generate-icons.mjs"
   },
   "dependencies": {

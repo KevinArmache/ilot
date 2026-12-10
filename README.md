@@ -39,6 +39,13 @@ Tout le monde se connecte par **e-mail et mot de passe** (une seule instance Bet
   `EMAIL_FROM` sont renseignés (port 465 chiffré dès la connexion, sinon STARTTLS exigé). Sinon, en
   développement, ils s'affichent dans la console de `pnpm dev` ; en production, l'envoi échoue. Ils
   partent dans la langue de l'interface.
+  - Avec **Gmail** : `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465`, `SMTP_USER` = l'adresse Gmail
+    complète, `SMTP_PASSWORD` = un **mot de passe d'application** (compte Google > Sécurité,
+    validation en deux étapes obligatoire ; les espaces affichés par Google sont retirés),
+    `EMAIL_FROM` = `Îlot <la même adresse>` (Gmail remplace toute autre adresse d'expéditeur).
+    Limite d'environ 500 destinataires par jour pour un compte gratuit.
+  - `pnpm email:check` teste la connexion sans rien envoyer ; `pnpm email:check moi@exemple.com`
+    envoie en plus un e-mail de test à cette adresse.
 
 ## Variables d'environnement
 
