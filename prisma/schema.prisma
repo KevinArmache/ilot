@@ -342,8 +342,35 @@ model Island {
   record       BigInt   @default(0)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+  items        PlacedItem[]
 
   @@map("island")
+}
+
+/// Origine d'un élément posé : petit palier (gratuit) ou boutique (J7).
+enum PlacedItemSource {
+  MILESTONE
+  SHOP
+}
+
+/// Élément posé sur l'île (section 3.3). Il garde sa case quand l'île grandit ; une case ne
+/// porte qu'un élément. Nombre d'éléments gratuits limité par la base (migration *_island_items).
+model PlacedItem {
+  id        String           @id
+  userId    String
+  island    Island           @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: Restrict)
+  kind      String
+  source    PlacedItemSource @default(MILESTONE)
+  x         Int
+  z         Int
+  /// Quart de tour : 0 à 3
+  rotation  Int              @default(0) @db.SmallInt
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  @@unique([userId, x, z])
+  @@index([userId, source])
+  @@map("placedItem")
 }
 
 enum PaymentKind {

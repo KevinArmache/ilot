@@ -1,12 +1,12 @@
 import Link from 'next/link';
 import { signOutAction } from '@/actions/account';
-import { IslandMark } from '@/components/site/island-mark';
+import { IslandGame } from '@/components/island/island-game';
 import { LanguageSwitcher } from '@/components/site/language-switcher';
 import { Button, buttonClasses } from '@/components/ui/button';
-import { SITE_NAME } from '@/lib/site';
 
 /**
- * Écran du joueur, provisoire : l'île en 3D arrive avec J6.
+ * Écran principal (section 6.3) : l'île en 3D occupe tout l'écran ; en surimpression, le solde,
+ * le prochain palier, les boutons Déposer et Bloquer, le lien Retirer, l'aide et le menu.
  *
  * @param {{
  *   locale: import('@/i18n/config').Locale,
@@ -20,6 +20,11 @@ import { SITE_NAME } from '@/lib/site';
  *   paymentsOpen: boolean,
  *   testMode: string | null,
  *   payments: { id: string, label: string, amount: string, status: string, date: string, dateTime: string }[],
+ *   scene: {
+ *     island: import('@/components/island/scene').SceneIsland,
+ *     toPlace: number,
+ *     freeKinds: string[],
+ *   },
  * }} props
  */
 export function IslandView({
@@ -34,166 +39,189 @@ export function IslandView({
   paymentsOpen,
   testMode,
   payments,
+  scene,
 }) {
   const { island } = t;
+  const card =
+    'rounded-[var(--radius-card)] border border-white/70 bg-white/85 shadow-[0_16px_40px_-24px_rgb(7_59_76/0.55)] backdrop-blur';
+  const pill =
+    'inline-flex min-h-10 items-center gap-2 rounded-full border border-white/70 bg-white/85 px-4 text-sm font-semibold text-lagoon-deep shadow-[0_8px_20px_-12px_rgb(7_59_76/0.6)] backdrop-blur transition-colors hover:bg-white';
+
   return (
-    <div className="flex min-h-dvh flex-1 flex-col bg-[radial-gradient(120%_80%_at_50%_0%,#d9f3ef_0%,#f3fbf9_55%,#f6e7c8_100%)]">
-      <header className="mx-auto flex w-full max-w-5xl items-center justify-between gap-4 px-5 pt-[max(1.25rem,env(safe-area-inset-top))] sm:px-8">
-        <p className="flex items-center gap-2 text-lg font-bold tracking-tight text-lagoon-deep">
-          <IslandMark className="size-8" />
-          <span className="max-[359px]:sr-only">{SITE_NAME}</span>
-        </p>
-        <div className="flex items-center gap-3">
-          <LanguageSwitcher locale={locale} label={t.locale.label} />
-          <form action={signOutAction}>
-            <button
-              type="submit"
-              className="text-sm font-semibold text-lagoon underline-offset-4 hover:text-lagoon-deep hover:underline"
-            >
-              {island.signOut}
-            </button>
-          </form>
+    <div className="relative h-dvh w-full overflow-hidden bg-[#8fd3ee] select-none">
+      <IslandGame
+        island={scene.island}
+        toPlace={scene.toPlace}
+        freeKinds={scene.freeKinds}
+        copy={/** @type {import('@/components/island/island-game').SceneCopy} */ (island.scene)}
+        panels={{
+          house: (
+            <div>
+              <p className="text-xs font-semibold tracking-wide text-mist uppercase">{island.house}</p>
+              <p className="mt-1 text-xl font-bold text-lagoon-deep">
+                {house.name}
+                {house.extraFloors ? (
+                  <span className="ml-2 text-sm font-semibold text-mist">{house.extraFloors}</span>
+                ) : null}
+              </p>
+              <p className="mt-1 text-sm text-mist">{island.houseHint}</p>
+            </div>
+          ),
+          vault: (
+            <div>
+              <p className="text-xs font-semibold tracking-wide text-mist uppercase">{island.vault.title}</p>
+              {vault.locked ? <p className="mt-1 text-xl font-bold text-ink tabular-nums">{vault.locked}</p> : null}
+              <p className="mt-1 text-sm text-mist">{vault.detail}</p>
+              {vault.emergency ? <p className="mt-1 text-sm font-medium text-alert">{vault.emergency}</p> : null}
+              <Link
+                href="/vault"
+                className="mt-2 inline-block text-sm font-semibold text-lagoon underline-offset-4 hover:underline"
+              >
+                {island.vault.open}
+              </Link>
+            </div>
+          ),
+        }}
+      />
+
+      {/* Haut de l'écran : épargne et prochain palier */}
+      <header className="pointer-events-none absolute inset-x-0 top-0 z-10 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6">
+        <div className="flex items-start justify-between gap-2">
+          <section
+            aria-labelledby="balance-title"
+            className={`pointer-events-auto max-w-[17rem] px-4 py-3 sm:max-w-xs ${card}`}
+          >
+            <h1 className="text-sm font-semibold text-mist">{greeting}</h1>
+            <h2 id="balance-title" className="sr-only">
+              {island.balanceTitle}
+            </h2>
+            <p className="text-3xl font-extrabold tracking-tight text-ink tabular-nums">{balances.total}</p>
+            <p className="text-xs text-mist">
+              {island.record} <span className="font-semibold text-ink tabular-nums">{record}</span>
+            </p>
+            <p className="mt-2 rounded-[var(--radius-field)] bg-sand/70 px-3 py-1.5 text-xs font-semibold text-ink">
+              {nextMilestone}
+            </p>
+          </section>
+
+          <nav aria-label={island.menu} className="pointer-events-auto flex flex-col items-end gap-2">
+            <Link href="/help" className={pill}>
+              {island.help}
+            </Link>
+            <details className="group relative">
+              <summary className={`${pill} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>
+                {island.menu}
+              </summary>
+              <div
+                className={`absolute right-0 mt-2 max-h-[65dvh] w-[min(20rem,calc(100vw-1.5rem))] overflow-y-auto p-4 ${card} bg-white/95`}
+              >
+                <h2 className="text-xs font-semibold tracking-wide text-mist uppercase">{island.details}</h2>
+                <dl className="mt-2 grid grid-cols-3 gap-2 text-sm">
+                  <div>
+                    <dt className="text-xs text-mist">{island.available}</dt>
+                    <dd className="font-semibold text-ink tabular-nums">{balances.available}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-mist">{island.locked}</dt>
+                    <dd className="font-semibold text-ink tabular-nums">{balances.locked}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-mist">{island.house}</dt>
+                    <dd className="font-semibold text-ink">{house.name}</dd>
+                  </div>
+                </dl>
+                {payments.length ? (
+                  <section aria-labelledby="history-title" className="mt-4">
+                    <h2 id="history-title" className="text-xs font-semibold tracking-wide text-mist uppercase">
+                      {island.history.title}
+                    </h2>
+                    <ul className="mt-2 divide-y divide-line">
+                      {payments.map((payment) => (
+                        <li key={payment.id}>
+                          <Link
+                            href={`/payments/${payment.id}`}
+                            className="flex items-center justify-between gap-3 py-2 hover:text-lagoon"
+                          >
+                            <span className="min-w-0">
+                              <span className="block text-sm font-medium text-ink">{payment.label}</span>
+                              <span className="block text-xs text-mist">
+                                <time dateTime={payment.dateTime}>{payment.date}</time> · {payment.status}
+                              </span>
+                            </span>
+                            <span className="shrink-0 text-sm font-semibold text-ink tabular-nums">
+                              {payment.amount}
+                            </span>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ) : null}
+                <div className="mt-4 flex items-center justify-between gap-3 border-t border-line pt-3">
+                  <LanguageSwitcher locale={locale} label={t.locale.label} />
+                  <form action={signOutAction}>
+                    <button
+                      type="submit"
+                      className="text-sm font-semibold text-lagoon underline-offset-4 hover:text-lagoon-deep hover:underline"
+                    >
+                      {island.signOut}
+                    </button>
+                  </form>
+                </div>
+              </div>
+            </details>
+          </nav>
+        </div>
+
+        <div className="mt-2 flex flex-wrap gap-2">
+          <Link href="/vault" className={`pointer-events-auto ${pill} bg-sand/90`}>
+            <span>{island.vault.title}</span>
+            {vault.locked ? <span className="tabular-nums">{vault.locked}</span> : null}
+          </Link>
+          {vault.emergency ? <p className={`pointer-events-auto ${pill} text-alert`}>{vault.emergency}</p> : null}
+          {testMode ? <p className={`pointer-events-auto ${pill} bg-sand/90 text-ink`}>{testMode}</p> : null}
         </div>
       </header>
 
-      <main className="mx-auto grid w-full max-w-5xl flex-1 items-start gap-8 px-5 py-10 pb-[max(3rem,env(safe-area-inset-bottom))] sm:px-8 md:grid-cols-[1fr_1fr] md:py-16">
-        <section aria-labelledby="island-title" className="md:order-2">
-          <div className="mx-auto max-w-xs sm:max-w-sm" aria-hidden="true">
-            <IslandMark className="h-auto w-full drop-shadow-[0_30px_40px_rgb(7_59_76/0.25)]" />
-          </div>
-          <h2 id="island-title" className="sr-only">
-            {island.house}
-          </h2>
-          <p className="mt-6 text-center text-sm text-mist">{island.sceneSoon}</p>
-        </section>
-
-        <section aria-labelledby="balance-title" className="space-y-6">
-          <h1 className="text-3xl font-extrabold tracking-tight text-lagoon-deep sm:text-4xl">{greeting}</h1>
-          {testMode ? (
-            <p className="rounded-[var(--radius-field)] border border-sand-deep bg-sand/60 px-4 py-3 text-sm font-medium text-ink">
-              {testMode}
-            </p>
-          ) : null}
-          <div className="rounded-[var(--radius-card)] border border-line bg-white/90 p-6 backdrop-blur sm:p-8">
-            <h2 id="balance-title" className="text-sm font-semibold tracking-wide text-mist uppercase">
-              {island.balanceTitle}
-            </h2>
-            <p className="mt-2 text-4xl font-extrabold tracking-tight text-ink tabular-nums sm:text-5xl">
-              {balances.total}
-            </p>
-            <dl className="mt-6 grid grid-cols-2 gap-4 border-t border-line pt-6 text-sm sm:grid-cols-3">
-              <div>
-                <dt className="text-mist">{island.available}</dt>
-                <dd className="mt-1 text-lg font-semibold text-ink tabular-nums">{balances.available}</dd>
-              </div>
-              <div>
-                <dt className="text-mist">{island.locked}</dt>
-                <dd className="mt-1 text-lg font-semibold text-ink tabular-nums">{balances.locked}</dd>
-              </div>
-              <div>
-                <dt className="text-mist">{island.record}</dt>
-                <dd className="mt-1 text-lg font-semibold text-ink tabular-nums">{record}</dd>
-              </div>
-            </dl>
-            <p className="mt-6 rounded-[var(--radius-field)] bg-sand/60 px-4 py-3 text-sm font-medium text-ink">
-              {nextMilestone}
-            </p>
-          </div>
-
-          <div className="flex items-center justify-between gap-4 rounded-[var(--radius-card)] border border-line bg-white/80 px-6 py-4">
-            <p className="text-sm text-mist">{island.house}</p>
-            <p className="text-right font-semibold text-lagoon-deep">
-              {house.name}
-              {house.extraFloors ? (
-                <span className="block text-xs font-normal text-mist">{house.extraFloors}</span>
-              ) : null}
-            </p>
-          </div>
-
-          <Link
-            href="/vault"
-            className="block rounded-[var(--radius-card)] border border-sand-deep bg-sand/50 px-6 py-4 transition-colors hover:bg-sand/80"
-          >
-            <span className="flex items-baseline justify-between gap-4">
-              <span className="text-sm font-semibold text-ink">{island.vault.title}</span>
-              {vault.locked ? (
-                <span className="font-semibold text-ink tabular-nums">{vault.locked}</span>
-              ) : (
-                <span className="text-sm font-semibold text-lagoon">{island.vault.open}</span>
-              )}
-            </span>
-            <span className="mt-1 block text-sm text-mist">{vault.detail}</span>
-            {vault.emergency ? (
-              <span className="mt-1 block text-sm font-medium text-alert">{vault.emergency}</span>
-            ) : null}
-          </Link>
-
+      {/* Bas de l'écran : Déposer, Bloquer, Retirer */}
+      <nav
+        aria-label={island.balanceTitle}
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-10 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+      >
+        <div className="pointer-events-auto mx-auto flex max-w-md gap-3">
           {paymentsOpen ? (
-            <div className="space-y-3">
-              <Button href="/deposit" size="lg" className="w-full">
-                {island.deposit}
-              </Button>
-              <p className="text-center">
-                <Link
-                  href="/withdraw"
-                  className="text-sm font-semibold text-lagoon underline-offset-4 hover:text-lagoon-deep hover:underline"
-                >
-                  {island.withdraw}
-                </Link>
-              </p>
-            </div>
+            <Button href="/deposit" size="lg" className="flex-1">
+              {island.deposit}
+            </Button>
           ) : (
-            <div>
-              <button
-                type="button"
-                disabled
-                aria-describedby="deposit-soon"
-                className={buttonClasses({ size: 'lg', className: 'w-full' })}
-              >
-                {island.deposit}
-              </button>
-              <p id="deposit-soon" className="mt-2 text-center text-sm text-mist">
-                {island.depositSoon}
-              </p>
-            </div>
-          )}
-
-          {payments.length ? (
-            <section aria-labelledby="history-title">
-              <h2 id="history-title" className="text-sm font-semibold tracking-wide text-mist uppercase">
-                {island.history.title}
-              </h2>
-              <ul className="mt-3 divide-y divide-line overflow-hidden rounded-[var(--radius-card)] border border-line bg-white/80">
-                {payments.map((payment) => (
-                  <li key={payment.id}>
-                    <Link
-                      href={`/payments/${payment.id}`}
-                      className="flex items-center justify-between gap-4 px-5 py-3 transition-colors hover:bg-white"
-                    >
-                      <span className="min-w-0">
-                        <span className="block text-sm font-medium text-ink">{payment.label}</span>
-                        <span className="block text-xs text-mist">
-                          <time dateTime={payment.dateTime}>{payment.date}</time> · {payment.status}
-                        </span>
-                      </span>
-                      <span className="shrink-0 text-sm font-semibold text-ink tabular-nums">{payment.amount}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
-
-          <p className="text-center">
-            <Link
-              href="/help"
-              className="text-sm font-semibold text-lagoon underline-offset-4 hover:text-lagoon-deep hover:underline"
+            <button
+              type="button"
+              disabled
+              aria-describedby="deposit-soon"
+              className={buttonClasses({ size: 'lg', className: 'flex-1' })}
             >
-              {island.help}
+              {island.deposit}
+            </button>
+          )}
+          <Button href="/vault" variant="secondary" size="lg" className="flex-1 bg-white/90">
+            {island.block}
+          </Button>
+        </div>
+        <p className="mt-2 text-center">
+          {paymentsOpen ? (
+            <Link
+              href="/withdraw"
+              className="pointer-events-auto inline-block rounded-full bg-white/70 px-3 py-1 text-sm font-semibold text-lagoon-deep underline-offset-4 backdrop-blur hover:underline"
+            >
+              {island.withdraw}
             </Link>
-          </p>
-        </section>
-      </main>
+          ) : (
+            <span id="deposit-soon" className="pointer-events-auto rounded-full bg-white/70 px-3 py-1 text-xs text-ink">
+              {island.depositSoon}
+            </span>
+          )}
+        </p>
+      </nav>
     </div>
   );
 }

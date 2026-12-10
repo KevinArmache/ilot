@@ -28,6 +28,8 @@ export const RATE_LIMITS = {
   paymentUser: { tokens: 10, window: '1 m' },
   // Coffre-fort : blocages, déblocages d'urgence et annulations.
   vaultUser: { tokens: 10, window: '1 m' },
+  // Placer et déplacer les éléments de l'île.
+  islandUser: { tokens: 60, window: '1 m' },
   // Abonnement aux notifications d'un appareil.
   pushUser: { tokens: 10, window: '1 m' },
   // Mesure des portes de la PWA (visiteurs anonymes).

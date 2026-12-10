@@ -2,6 +2,7 @@ import 'server-only';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { FEE_MODES } from '@/lib/rules/fees';
+import { ITEM_KINDS } from '@/lib/island/placement';
 
 // Réglages avec historique (table Setting). Un changement ajoute une ligne ; la valeur en
 // vigueur à une date est la plus récente dont validFrom est passé. Une opération lit les
@@ -167,4 +168,17 @@ export async function getEmergencyDelayHours(options) {
     .min(0)
     .max(24 * 30)
     .parse(await getSetting('vault.emergencyDelayHours', options));
+}
+
+/**
+ * Éléments gratuits que le joueur peut choisir à chaque petit palier (section 3.3).
+ *
+ * @param {{ at?: Date, db?: Db }} [options]
+ * @returns {Promise<import('@/lib/island/placement').ItemKind[]>}
+ */
+export async function getFreeItems(options) {
+  return z
+    .array(z.enum(ITEM_KINDS))
+    .min(1)
+    .parse(await getSetting('island.freeItems', options));
 }

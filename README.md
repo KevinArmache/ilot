@@ -167,6 +167,27 @@ Règles qui en découlent :
 - **À tester sur de vrais téléphones** (Android avec Chrome, iPhone avec iOS 16.4 ou plus) : les
   navigateurs de test ne savent ni installer l'application ni recevoir de notifications.
 
+## Île 3D
+
+- **Règles** (`src/lib/island/`, sans dépendance au navigateur, testées) : forme tirée de la
+  graine du joueur, surface qui grandit à chaque grand palier sans jamais rétrécir
+  (`terrain.js`) ; un élément gratuit par petit palier, posé sur une case libre de l'herbe, hors
+  de la maison (3 × 3 au centre) et du coffre-fort (`placement.js`, `service.js`).
+- **Garde-fous en base** (migration `island_items`) : le nombre d'éléments gratuits posés ne
+  dépasse jamais `record / petit palier`, une case ne porte qu'un élément, un élément déplacé ne
+  change ni de sorte ni d'origine. Liste des éléments proposés : réglage `island.freeItems`.
+- **Scène** (`src/components/island/`) : three.js et React Three Fiber, chargés après la page.
+  Caméra isométrique (glisser, pincer, molette, quarts de tour), terrain et objets dessinés par
+  le code (couleurs de sommets, aucune texture ni modèle à télécharger), éléments d'une même
+  sorte dessinés en un seul appel, jour et nuit selon l'heure du téléphone.
+- **Deux qualités** : haute (ombres douces, vagues) ou légère, choisie selon l'appareil puis
+  gardée sur le téléphone ; passage automatique en légère sous 24 images/s. Sans WebGL ou sans
+  carte graphique (rendu logiciel), un message remplace la scène et le reste de l'écran marche.
+- **Poids** : le parcours de bout en bout vérifie moins de 3 Mo téléchargés avant le premier
+  affichage de l'île (environ 1,3 Mo mesuré).
+- **À tester sur un vrai téléphone d'entrée de gamme** : objectif 30 images/s. Les navigateurs
+  de test dessinent sans carte graphique.
+
 ## Ajouter une migration
 
 1. Modifier `prisma/schema.prisma`.

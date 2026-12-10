@@ -1,7 +1,8 @@
 import { requireProfile } from '@/lib/dal';
 import { prisma } from '@/lib/prisma';
 import { getBalances } from '@/lib/ledger/balances';
-import { getHouseLevels } from '@/lib/settings';
+import { getFreeItems, getHouseLevels } from '@/lib/settings';
+import { getIslandScene } from '@/lib/island/service';
 import { formatMoney } from '@/lib/money-format';
 import { houseLevel } from '@/lib/rules/house';
 import { milestoneCount, nextRecord, remainingToNext } from '@/lib/rules/milestones';
@@ -26,11 +27,12 @@ export default async function IslandPage() {
   const locale = await getLocale();
   // Blocages arrivés à leur date : rendus au disponible avant l'affichage.
   await settlePlayerVault(userId);
-  const [t, balances, levels, island, payments, vault] = await Promise.all([
+  const [t, balances, levels, freeKinds, island, payments, vault] = await Promise.all([
     loadTranslations(locale),
     getBalances(prisma, userId, profile.currencyCode),
     getHouseLevels(),
-    prisma.island.findUnique({ where: { userId }, select: { record: true } }),
+    getFreeItems(),
+    getIslandScene(userId),
     prisma.payment.findMany({
       where: { userId },
       orderBy: { createdAt: 'desc' },
@@ -44,6 +46,7 @@ export default async function IslandPage() {
   const money = (/** @type {bigint} */ amount) => formatMoney(amount, currency, locale);
   const record = nextRecord(island?.record ?? 0n, balances.total);
   const house = houseLevel(milestoneCount(record, currency.bigMilestone), levels);
+  const extraFloors = house.extraFloors > 1_000_000n ? 1_000_000 : Number(house.extraFloors);
   const houseNames = /** @type {Record<string, string>} */ (t.island.houseLevels);
   const provider = getActiveProvider();
   const dates = new Intl.DateTimeFormat(intlLocales[locale], { dateStyle: 'medium' });
@@ -76,6 +79,17 @@ export default async function IslandPage() {
       }}
       paymentsOpen={Boolean(provider)}
       testMode={provider?.isTest ? t.payments.testMode : null}
+      scene={{
+        island: {
+          seed: island?.seed ?? 0,
+          bigCount: island?.bigCount ?? 0,
+          house: { level: house.level, extraFloors },
+          hasVault: vault.locked > 0n,
+          items: island?.items ?? [],
+        },
+        toPlace: island?.toPlace ?? 0,
+        freeKinds,
+      }}
       payments={payments.map((payment) => ({
         id: payment.id,
         label: payment.kind === 'DEPOSIT' ? t.island.history.deposit : t.island.history.withdrawal,

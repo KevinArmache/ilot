@@ -1,16 +1,36 @@
-import { expect, test } from '@playwright/test';
+import { expect as baseExpect, test } from '@playwright/test';
 
 // Parcours complet d'un joueur, sur la base PGlite de scripts/e2e-database.mjs
-// (`pnpm test:e2e:journey`) : connexion, premier réglage, dépôt, retrait, coffre-fort.
+// (`pnpm test:e2e:journey`) : connexion, premier réglage, île 3D, dépôt, pose d'un élément,
+// retrait, coffre-fort.
 // Fournisseur de paiement de test : la réponse de l'opérateur est simulée.
 
 const PASSWORD = 'mot de passe de test e2e';
+// Cahier des charges, J6 : moins de 3 Mo à télécharger avant le premier affichage de l'île.
+const FIRST_VIEW_BUDGET = 3 * 1024 * 1024;
+// La base PGlite des parcours n'a qu'une connexion : les pages préchargées depuis l'île passent
+// l'une après l'autre et une navigation peut attendre plus de 10 s derrière elles.
+const expect = baseExpect.configure({ timeout: 25_000 });
 
 test.skip(process.env.E2E_JOURNEY !== '1', 'parcours lancé par pnpm test:e2e:journey');
 
 test('un joueur règle son compte, dépose, retire, puis bloque', async ({ page }, testInfo) => {
-  test.setTimeout(120_000);
+  test.setTimeout(240_000);
   const email = testInfo.project.name === 'mobile' ? 'e2e-mobile@ilot.test' : 'e2e-desktop@ilot.test';
+  // Octets reçus depuis l'ouverture (contexte neuf, sans cache), jusqu'au premier affichage de l'île.
+  /** @type {Promise<number>[]} */
+  const transfers = [];
+  /** @param {import('@playwright/test').Response} response */
+  const countTransfer = (response) => {
+    transfers.push(
+      response
+        .request()
+        .sizes()
+        .then((sizes) => sizes.responseBodySize + sizes.responseHeadersSize)
+        .catch(() => 0),
+    );
+  };
+  page.on('response', countTransfer);
 
   // Connexion : sans profil, le joueur arrive sur le premier réglage.
   await page.goto('/sign-in');
@@ -30,6 +50,14 @@ test('un joueur règle son compte, dépose, retire, puis bloque', async ({ page 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Bonjour Awa');
   await expect(page.getByText('Mode test', { exact: false }).first()).toBeVisible();
 
+  // L'île : la scène 3D, ou son message de repli si le navigateur de test n'a pas WebGL.
+  const scene = page.getByTestId('island-scene');
+  await expect(scene.locator('canvas').or(scene.getByText('n’affiche pas la 3D'))).toBeVisible({ timeout: 30_000 });
+  await page.waitForLoadState('networkidle');
+  page.off('response', countTransfer);
+  const downloaded = (await Promise.all(transfers)).reduce((sum, size) => sum + size, 0);
+  expect(downloaded).toBeLessThan(FIRST_VIEW_BUDGET);
+
   // Dépôt de 10 000 FC, frais ajoutés : 10 200 FC payés.
   await page.getByRole('link', { name: 'Déposer' }).click();
   await expect(page).toHaveURL(/\/deposit$/);
@@ -45,6 +73,14 @@ test('un joueur règle son compte, dépose, retire, puis bloque', async ({ page 
   await expect(page).toHaveURL(/\/island$/);
   await expect(page.getByText(/^10\s000\sFC$/).first()).toBeVisible();
   await expect(page.getByText(/Plus que\s/)).toContainText('avant ton prochain palier');
+
+  // Premier petit palier franchi : un élément gagné, posé sur l'île.
+  await page.getByRole('button', { name: 'Placer un élément (1)' }).click();
+  await page.getByRole('button', { name: 'Palmier' }).click();
+  await page.getByRole('button', { name: 'Choisir la case pour moi' }).click();
+  await page.getByRole('button', { name: 'Poser ici' }).click();
+  await expect(page.getByRole('button', { name: /^Placer un élément/ })).toHaveCount(0);
+  await expectNoOverflow(page);
 
   // Retrait de 5 000 FC confirmé par le code PIN : 5 100 FC débités.
   await page.getByRole('link', { name: 'Retirer de l’argent' }).click();
@@ -80,8 +116,12 @@ test('un joueur règle son compte, dépose, retire, puis bloque', async ({ page 
   await expectNoOverflow(page);
 
   await page.getByRole('link', { name: 'Retour à mon île' }).first().click();
-  await expect(page.getByText(/^2\s900\sFC$/).first()).toBeVisible();
+  // L'épargne totale ne change pas en bloquant ; le menu détaille disponible et bloqué.
+  await expect(page.getByText(/^4\s900\sFC$/).first()).toBeVisible();
   await expect(page.getByRole('link', { name: /^Coffre-fort/ })).toContainText(/2\s000\sFC/);
+  await page.locator('summary', { hasText: 'Menu' }).click();
+  await expect(visible(page.getByText(/^2\s900\sFC$/))).toBeVisible();
+  await page.locator('summary', { hasText: 'Menu' }).click();
 
   // Déblocage d'urgence depuis l'aide : 5 % de frais, puis annulation sans frais.
   await page.getByRole('link', { name: 'Aide', exact: true }).click();
