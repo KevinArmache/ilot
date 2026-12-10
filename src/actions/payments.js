@@ -45,6 +45,7 @@ function paymentErrorMessage(error, errors, money) {
     return fillTemplate(errors.max, { amount: money(error.bound) });
   if (error.code === 'insufficient_funds') return errors.insufficient;
   if (error.code === 'payouts_unavailable') return errors.payoutsUnavailable;
+  if (error.code === 'network_unavailable') return errors.networkUnavailable;
   return errors.unavailable;
 }
 
@@ -166,8 +167,8 @@ export async function simulateTestPaymentAction(formData) {
       eventId: randomUUID(),
       providerRef: payment.providerRef,
       status: outcome,
-      amount: payment.providerAmount.toString(),
-      currency: payment.currency,
+      amount: payment.payAmount.toString(),
+      currency: payment.payCurrency,
       reason: outcome === 'failed' ? 'declined_on_phone' : undefined,
     },
     secret,

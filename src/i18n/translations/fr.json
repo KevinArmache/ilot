@@ -436,6 +436,7 @@
       "debited": "Retiré de ton solde",
       "sent": "Envoyé sur ton mobile money",
       "fee": "Frais Îlot ({rate})",
+      "rate": "Taux du jour",
       "operatorFees": "Les frais de ton opérateur mobile money peuvent s’y ajouter : il les affiche avant ta validation."
     },
     "status": {
@@ -473,6 +474,7 @@
       "max": "Le montant maximum est de {amount} par opération.",
       "insufficient": "Ton solde disponible ne suffit pas pour ce retrait (frais compris).",
       "payoutsUnavailable": "Les retraits ne sont pas encore possibles.",
+      "networkUnavailable": "Cet opérateur n’est pas disponible pour le moment. Choisis-en un autre.",
       "unavailable": "Le service de paiement ne répond pas. Réessaie dans quelques minutes.",
       "tooManyAttempts": "Trop de demandes. Réessaie dans une minute.",
       "pin": {

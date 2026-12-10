@@ -31,6 +31,9 @@ export default async function AdminPaymentsPage({ searchParams }) {
         fee: true,
         ledgerAmount: true,
         providerAmount: true,
+        payCurrency: true,
+        payAmount: true,
+        network: true,
         needsReview: true,
         createdAt: true,
         user: { select: { email: true } },
@@ -114,7 +117,10 @@ export default async function AdminPaymentsPage({ searchParams }) {
                   <td className="px-4 py-3">{payment.kind === 'DEPOSIT' ? copy.deposit : copy.withdrawal}</td>
                   <td className="px-4 py-3 text-right tabular-nums">{money(payment.ledgerAmount, payment.currency)}</td>
                   <td className="px-4 py-3 text-right tabular-nums">
-                    {money(payment.providerAmount, payment.currency)}
+                    {money(payment.payAmount, payment.payCurrency)}
+                    {payment.payCurrency === payment.currency ? null : (
+                      <span className="block text-xs text-mist">{money(payment.providerAmount, payment.currency)}</span>
+                    )}
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums">{money(payment.fee, payment.currency)}</td>
                   <td className="px-4 py-3 whitespace-nowrap">
@@ -127,6 +133,7 @@ export default async function AdminPaymentsPage({ searchParams }) {
                   </td>
                   <td className="px-4 py-3 font-mono text-xs text-mist">
                     {payment.provider}:{payment.providerRef ?? '…'}
+                    {payment.network ? <span className="block">{payment.network}</span> : null}
                   </td>
                 </tr>
               ))}

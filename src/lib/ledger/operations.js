@@ -15,10 +15,17 @@ const {
   SHOP_REVENUE,
   PARTNER_FLOAT,
   IN_TRANSIT,
+  FX_POSITION,
 } = ACCOUNT_KINDS;
 
 /** @typedef {import('./journal.js').JournalLineInput} JournalLineInput */
 /** @typedef {{ userId: string, currency: string, idempotencyKey: string, metadata?: Record<string, unknown> }} OperationBase */
+/**
+ * Paiement mobile money dans une autre monnaie que celle du compte (compte en dollars payé en
+ * francs) : monnaie et montant réellement payés ou envoyés.
+ *
+ * @typedef {{ currency: string, amount: bigint } | null} Exchange
+ */
 
 /**
  * @param {JournalLineInput[]} lines
@@ -27,17 +34,44 @@ const {
 const withoutZeroLines = (lines) => lines.filter((line) => line.amount !== 0n);
 
 /**
- * Dépôt réussi : l'argent payé arrive chez le partenaire, le joueur est crédité, Îlot garde les frais.
- *
- * @param {OperationBase & { quote: import('../rules/fees.js').DepositQuote }} input
+ * @param {Exchange | undefined} exchange
+ * @param {string} currency monnaie du compte
+ * @returns {exchange is { currency: string, amount: bigint }}
  */
-export function depositJournal({ userId, currency, idempotencyKey, metadata = {}, quote }) {
+function converted(exchange, currency) {
+  if (!exchange || exchange.currency === currency) return false;
+  assertPositiveAmount(exchange.amount, 'exchange.amount');
+  return true;
+}
+
+/**
+ * Dépôt réussi : l'argent payé arrive chez le partenaire, le joueur est crédité, Îlot garde les frais.
+ * Payé dans une autre monnaie : les francs reçus vont à la position de change, qui doit en
+ * échange les dollars crédités (chaque monnaie reste à zéro).
+ *
+ * @param {OperationBase & { quote: import('../rules/fees.js').DepositQuote, exchange?: Exchange }} input
+ */
+export function depositJournal({ userId, currency, idempotencyKey, metadata = {}, quote, exchange = null }) {
+  const fx = converted(exchange, currency) ? exchange : null;
   return buildJournal({
     kind: JOURNAL_KINDS.DEPOSIT,
     idempotencyKey,
-    metadata: { ...metadata, amount: quote.amount, fee: quote.fee, rateBps: quote.rateBps, mode: quote.mode },
+    metadata: {
+      ...metadata,
+      amount: quote.amount,
+      fee: quote.fee,
+      rateBps: quote.rateBps,
+      mode: quote.mode,
+      ...(fx ? { payCurrency: fx.currency, payAmount: fx.amount } : {}),
+    },
     lines: withoutZeroLines([
-      { account: platformAccount(PARTNER_FLOAT, currency), amount: -quote.paid },
+      ...(fx
+        ? [
+            { account: platformAccount(PARTNER_FLOAT, fx.currency), amount: -fx.amount },
+            { account: platformAccount(FX_POSITION, fx.currency), amount: fx.amount },
+            { account: platformAccount(FX_POSITION, currency), amount: -quote.paid },
+          ]
+        : [{ account: platformAccount(PARTNER_FLOAT, currency), amount: -quote.paid }]),
       { account: userAccount(USER_AVAILABLE, currency, userId), amount: quote.credited },
       { account: platformAccount(FEES_DEPOSIT, currency), amount: quote.fee },
     ]),
@@ -84,10 +118,13 @@ export function withdrawalHoldJournal({ userId, currency, idempotencyKey, metada
 /**
  * Retrait, 2e étape : le fournisseur confirme l'envoi. L'argent envoyé sort de chez le
  * partenaire, Îlot garde les frais. Les deux étapes ensemble valent `withdrawalJournal`.
+ * Envoyé dans une autre monnaie : la position de change reçoit les dollars débités et fournit
+ * les francs envoyés.
  *
- * @param {OperationBase & { quote: import('../rules/fees.js').WithdrawalQuote }} input
+ * @param {OperationBase & { quote: import('../rules/fees.js').WithdrawalQuote, exchange?: Exchange }} input
  */
-export function withdrawalSettleJournal({ userId, currency, idempotencyKey, metadata = {}, quote }) {
+export function withdrawalSettleJournal({ userId, currency, idempotencyKey, metadata = {}, quote, exchange = null }) {
+  const fx = converted(exchange, currency) ? exchange : null;
   return buildJournal({
     kind: JOURNAL_KINDS.WITHDRAWAL,
     idempotencyKey,
@@ -99,11 +136,18 @@ export function withdrawalSettleJournal({ userId, currency, idempotencyKey, meta
       fee: quote.fee,
       rateBps: quote.rateBps,
       mode: quote.mode,
+      ...(fx ? { payCurrency: fx.currency, payAmount: fx.amount } : {}),
     },
     lines: withoutZeroLines([
       { account: platformAccount(IN_TRANSIT, currency), amount: -quote.debited },
       { account: platformAccount(FEES_WITHDRAWAL, currency), amount: quote.fee },
-      { account: platformAccount(PARTNER_FLOAT, currency), amount: quote.sent },
+      ...(fx
+        ? [
+            { account: platformAccount(FX_POSITION, currency), amount: quote.sent },
+            { account: platformAccount(FX_POSITION, fx.currency), amount: -fx.amount },
+            { account: platformAccount(PARTNER_FLOAT, fx.currency), amount: fx.amount },
+          ]
+        : [{ account: platformAccount(PARTNER_FLOAT, currency), amount: quote.sent }]),
     ]),
   });
 }

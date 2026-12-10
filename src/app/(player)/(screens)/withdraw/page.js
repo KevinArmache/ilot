@@ -44,6 +44,7 @@ export default async function WithdrawPage() {
         currency={currency}
         fees={screen.fees}
         limits={screen.limits}
+        exchange={screen.exchange}
         idempotencyKey={screen.idempotencyKey}
         maxAmount={most < screen.limits.maxWithdrawal ? most : screen.limits.maxWithdrawal}
         copy={paymentFormCopy(t, 'withdraw')}

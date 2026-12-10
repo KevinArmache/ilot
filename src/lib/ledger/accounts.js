@@ -4,7 +4,10 @@
 // fait 0 par monnaie. Les comptes des joueurs et les revenus d'Îlot sont positifs. Les
 // contreparties (`PARTNER_FLOAT` : l'argent gardé chez l'établissement agréé, `IN_TRANSIT` :
 // les paiements en cours) sont négatives : elles sont le miroir de l'argent détenu.
-// Rapprochement : −PARTNER_FLOAT = soldes des joueurs + revenus d'Îlot.
+// `FX_POSITION` : la position de change d'Îlot, par monnaie. Un dépôt payé en francs et crédité
+// en dollars passe par elle (FC reçus d'un côté, dollars dus de l'autre) ; elle peut être
+// positive ou négative, et c'est Îlot qui porte l'écart de cours.
+// Rapprochement : −PARTNER_FLOAT − FX_POSITION = soldes des joueurs + revenus d'Îlot.
 
 export const ACCOUNT_KINDS = /** @type {const} */ ({
   USER_AVAILABLE: 'USER_AVAILABLE',
@@ -15,6 +18,7 @@ export const ACCOUNT_KINDS = /** @type {const} */ ({
   SHOP_REVENUE: 'SHOP_REVENUE',
   PARTNER_FLOAT: 'PARTNER_FLOAT',
   IN_TRANSIT: 'IN_TRANSIT',
+  FX_POSITION: 'FX_POSITION',
 });
 
 /** @typedef {(typeof ACCOUNT_KINDS)[keyof typeof ACCOUNT_KINDS]} AccountKind */
@@ -23,7 +27,7 @@ export const ACCOUNT_KINDS = /** @type {const} */ ({
 /** @type {ReadonlySet<string>} */
 const USER_KINDS = new Set([ACCOUNT_KINDS.USER_AVAILABLE, ACCOUNT_KINDS.USER_LOCKED]);
 /** @type {ReadonlySet<string>} */
-const COUNTERPART_KINDS = new Set([ACCOUNT_KINDS.PARTNER_FLOAT, ACCOUNT_KINDS.IN_TRANSIT]);
+const COUNTERPART_KINDS = new Set([ACCOUNT_KINDS.PARTNER_FLOAT, ACCOUNT_KINDS.IN_TRANSIT, ACCOUNT_KINDS.FX_POSITION]);
 const CURRENCY_PATTERN = /^[A-Z]{3}$/;
 
 /**

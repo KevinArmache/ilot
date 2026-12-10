@@ -20,6 +20,7 @@ export function paymentFormCopy(t, screen) {
     debited: t.summary.debited,
     sent: t.summary.sent,
     fee: t.summary.fee,
+    rate: t.summary.rate,
     operatorFees: t.summary.operatorFees,
     submit: copy.submit,
     pending: copy.pending,

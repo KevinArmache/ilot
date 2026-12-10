@@ -7,7 +7,8 @@ import { alertClasses, fieldClasses, fieldControlClasses } from '@/components/ui
 import { describedBy, FormField } from '@/components/ui/form-field';
 import { formatMoney, toDecimalString } from '@/lib/money-format';
 import { parseMoneyInput } from '@/lib/money-input';
-import { checkPaymentLimit, paymentQuote } from '@/lib/payments/quote';
+import { checkPaymentLimit, payAmountOf, paymentQuote } from '@/lib/payments/quote';
+import { paymentSummaryLines } from '@/lib/payments/summary';
 import { intlLocales } from '@/i18n/config';
 
 /**
@@ -24,6 +25,7 @@ import { intlLocales } from '@/i18n/config';
  * @property {string} debited
  * @property {string} sent
  * @property {string} fee
+ * @property {string} rate
  * @property {string} operatorFees
  * @property {string} submit
  * @property {string} pending
@@ -41,12 +43,13 @@ import { intlLocales } from '@/i18n/config';
  *   currency: import('@/lib/money-format').CurrencyDisplay,
  *   fees: { depositBps: number, withdrawalBps: number, mode: import('@/lib/rules/fees').FeeMode },
  *   limits: import('@/lib/payments/quote').PaymentLimits,
+ *   exchange: { account: import('@/lib/payments/summary').RatedDisplay, pay: import('@/lib/payments/summary').RatedDisplay } | null,
  *   idempotencyKey: string,
  *   maxAmount?: bigint,
  *   copy: PaymentFormCopy,
  * }} props
  */
-export function PaymentForm({ kind, locale, currency, fees, limits, idempotencyKey, maxAmount, copy }) {
+export function PaymentForm({ kind, locale, currency, fees, limits, exchange, idempotencyKey, maxAmount, copy }) {
   const action = kind === 'DEPOSIT' ? startDepositAction : startWithdrawalAction;
   const [state, formAction, isPending] = useActionState(action, null);
   const [input, setInput] = useState(state?.values?.amount ?? '');
@@ -63,19 +66,24 @@ export function PaymentForm({ kind, locale, currency, fees, limits, idempotencyK
     ? (limit.problem === 'min' ? copy.min : copy.max).replace('{amount}', money(limit.bound))
     : null;
 
-  /** @type {[string, bigint, boolean][]} */
+  // Compte en dollars payé en monnaie locale : le montant réel au taux du jour (le serveur
+  // refait le calcul à l'envoi avec le taux en vigueur).
   const lines = quote
-    ? kind === 'DEPOSIT'
-      ? [
-          [copy.pays, quote.providerAmount, true],
-          [copy.fee.replace('{rate}', rate), quote.fee, false],
-          [copy.credited, quote.ledgerAmount, true],
-        ]
-      : [
-          [copy.debited, quote.ledgerAmount, true],
-          [copy.fee.replace('{rate}', rate), quote.fee, false],
-          [copy.sent, quote.providerAmount, true],
-        ]
+    ? paymentSummaryLines(
+        {
+          kind,
+          fee: quote.fee,
+          providerAmount: quote.providerAmount,
+          ledgerAmount: quote.ledgerAmount,
+          account: exchange?.account ?? { ...currency, rate: 0n },
+          pay: exchange?.pay ?? null,
+          payAmount: exchange
+            ? payAmountOf(quote.providerAmount, exchange.account, exchange.pay)
+            : quote.providerAmount,
+          locale,
+        },
+        { ...copy, fee: copy.fee.replace('{rate}', rate) },
+      )
     : [];
 
   const amountId = `${id}-amount`;
@@ -145,11 +153,11 @@ export function PaymentForm({ kind, locale, currency, fees, limits, idempotencyK
         <h2 className="text-sm font-semibold tracking-wide text-mist uppercase">{copy.summary}</h2>
         {quote ? (
           <dl className="mt-4 space-y-3 text-sm">
-            {lines.map(([label, value, strong]) => (
+            {lines.map(({ label, value, strong }) => (
               <div key={label} className="flex items-baseline justify-between gap-4">
                 <dt className="text-mist">{label}</dt>
-                <dd className={`tabular-nums ${strong ? 'text-base font-semibold text-ink' : 'text-ink'}`}>
-                  {money(value)}
+                <dd className={`text-right tabular-nums ${strong ? 'text-base font-semibold text-ink' : 'text-ink'}`}>
+                  {value}
                 </dd>
               </div>
             ))}

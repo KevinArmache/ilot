@@ -30,6 +30,7 @@ export default async function DepositPage() {
         currency={screen.profile.currency}
         fees={screen.fees}
         limits={screen.limits}
+        exchange={screen.exchange}
         idempotencyKey={screen.idempotencyKey}
         copy={paymentFormCopy(t, 'deposit')}
       />

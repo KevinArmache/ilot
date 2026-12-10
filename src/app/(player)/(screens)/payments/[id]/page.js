@@ -1,8 +1,8 @@
 import { notFound } from 'next/navigation';
 import { requireProfile } from '@/lib/dal';
 import { prisma } from '@/lib/prisma';
-import { formatMoney } from '@/lib/money-format';
 import { getActiveProvider } from '@/lib/payments/active';
+import { paymentSummaryLines } from '@/lib/payments/summary';
 import { simulateTestPaymentAction } from '@/actions/payments';
 import { getLocale } from '@/i18n/server';
 import { loadTranslations } from '@/i18n/translations';
@@ -36,7 +36,6 @@ export default async function PaymentPage({ params }) {
 
   const locale = await getLocale();
   const t = (await loadTranslations(locale)).payments;
-  const money = (/** @type {bigint} */ amount) => formatMoney(amount, profile.currency, locale);
   const provider = getActiveProvider();
   const waiting = payment.status === 'CREATED' || payment.status === 'PENDING';
   const deposit = payment.kind === 'DEPOSIT';
@@ -47,18 +46,27 @@ export default async function PaymentPage({ params }) {
     payment.feeRateBps / 10_000,
   );
 
-  /** @type {[string, bigint][]} */
-  const lines = deposit
-    ? [
-        [t.summary.pays, payment.providerAmount],
-        [t.summary.fee.replace('{rate}', rate), payment.fee],
-        [t.summary.credited, payment.ledgerAmount],
-      ]
-    : [
-        [t.summary.debited, payment.ledgerAmount],
-        [t.summary.fee.replace('{rate}', rate), payment.fee],
-        [t.summary.sent, payment.providerAmount],
-      ];
+  // Montants et taux figés à la création : le compte et la monnaie réellement payée ou envoyée.
+  const payCurrency =
+    payment.payCurrency === payment.currency
+      ? null
+      : await prisma.currency.findUnique({
+          where: { code: payment.payCurrency },
+          select: { code: true, symbol: true, decimals: true },
+        });
+  const lines = paymentSummaryLines(
+    {
+      kind: payment.kind,
+      fee: payment.fee,
+      providerAmount: payment.providerAmount,
+      ledgerAmount: payment.ledgerAmount,
+      account: { ...profile.currency, rate: payment.accountRate },
+      pay: payCurrency ? { ...payCurrency, rate: payment.payRate } : null,
+      payAmount: payment.payAmount,
+      locale,
+    },
+    { ...t.summary, fee: t.summary.fee.replace('{rate}', rate) },
+  );
 
   return (
     <PaymentScreen
@@ -81,10 +89,10 @@ export default async function PaymentPage({ params }) {
       {payment.needsReview ? <p className="mt-4 text-sm leading-relaxed text-mist">{t.status.review}</p> : null}
 
       <dl className="mt-6 space-y-3 rounded-[var(--radius-card)] bg-foam p-5 text-sm">
-        {lines.map(([label, value]) => (
+        {lines.map(({ label, value, strong }) => (
           <div key={label} className="flex items-baseline justify-between gap-4">
             <dt className="text-mist">{label}</dt>
-            <dd className="font-semibold text-ink tabular-nums">{money(value)}</dd>
+            <dd className={`text-right text-ink tabular-nums ${strong ? 'font-semibold' : ''}`}>{value}</dd>
           </div>
         ))}
         <div className="flex items-baseline justify-between gap-4 border-t border-line pt-3">

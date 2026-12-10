@@ -21,6 +21,6 @@ describe('comptes du ledger', () => {
 
   it('n’autorise le négatif que pour les contreparties', () => {
     const negative = Object.values(ACCOUNT_KINDS).filter(allowsNegative);
-    expect(negative.sort()).toEqual(['IN_TRANSIT', 'PARTNER_FLOAT']);
+    expect(negative.sort()).toEqual(['FX_POSITION', 'IN_TRANSIT', 'PARTNER_FLOAT']);
   });
 });

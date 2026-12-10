@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkPaymentLimit, paymentQuote, storedQuote } from './quote.js';
+import { checkPaymentLimit, payAmountOf, paymentQuote, storedQuote } from './quote.js';
 
 const added = { depositBps: 200, withdrawalBps: 200, mode: /** @type {const} */ ('added') };
 const deducted = { ...added, mode: /** @type {const} */ ('deducted') };
@@ -56,7 +56,15 @@ describe('paymentQuote', () => {
       ledgerAmount: 100_000n,
       feeRateBps: 200,
       feeMode: 'added',
+      currency: 'CDF',
+      payCurrency: 'CDF',
+      payAmount: 102_000n,
     };
+    expect(storedQuote(payment).exchange).toBeNull();
+    expect(storedQuote({ ...payment, currency: 'USD', payCurrency: 'CDF', payAmount: 290_700n }).exchange).toEqual({
+      currency: 'CDF',
+      amount: 290_700n,
+    });
     expect(storedQuote(payment).deposit).toEqual({
       amount: 100_000n,
       fee: 2_000n,
@@ -65,6 +73,16 @@ describe('paymentQuote', () => {
       rateBps: 200,
       mode: 'added',
     });
+  });
+});
+
+describe('payAmountOf', () => {
+  const USD = { code: 'USD', decimals: 2, rate: 1_000_000n };
+  const CDF = { code: 'CDF', decimals: 0, rate: 2_850_000_000n };
+  it('convertit au taux du jour, ou rend le montant tel quel', () => {
+    expect(payAmountOf(1_020n, USD, CDF)).toBe(29_070n);
+    expect(payAmountOf(29_070n, CDF, USD)).toBe(1_020n);
+    expect(payAmountOf(1_020n, USD, USD)).toBe(1_020n);
   });
 });
 

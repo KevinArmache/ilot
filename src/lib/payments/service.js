@@ -7,7 +7,7 @@ import { getDepositExpiryMinutes, getFeeConfig, getPaymentLimits } from '../sett
 import { depositJournal, withdrawalHoldJournal, withdrawalSettleJournal } from '../ledger/operations.js';
 import { InsufficientFundsError, postJournal, reverseJournal } from '../ledger/post.js';
 import { getBalances } from '../ledger/balances.js';
-import { checkPaymentLimit, paymentQuote, storedQuote } from './quote.js';
+import { checkPaymentLimit, payAmountOf, paymentQuote, storedQuote } from './quote.js';
 import { queueNotification } from '../push/queue.js';
 import { getRatedCurrency } from '../rates/service.js';
 
@@ -31,7 +31,7 @@ import { getRatedCurrency } from '../rates/service.js';
 
 export class PaymentError extends Error {
   /**
-   * @param {'no_profile' | 'limit_min' | 'limit_max' | 'insufficient_funds' | 'provider_unavailable' | 'payouts_unavailable' | 'conflict'} code
+   * @param {'no_profile' | 'limit_min' | 'limit_max' | 'insufficient_funds' | 'provider_unavailable' | 'payouts_unavailable' | 'network_unavailable' | 'conflict'} code
    * @param {{ bound?: bigint }} [details]
    */
   constructor(code, details = {}) {
@@ -56,61 +56,122 @@ async function findByIdempotencyKey(db, userId, idempotencyKey) {
 }
 
 /**
- * Devis d'un paiement au moment de sa création : frais en vigueur, plafonds, numéro du joueur.
+ * Opérateur mobile money d'un paiement : celui choisi, sinon celui du profil. Il doit être de
+ * son pays, ouvert pour ce sens (dépôt ou retrait), et payer dans la monnaie du compte ou dans
+ * celle du pays (un compte en dollars peut payer en francs, pas l'inverse).
  *
  * @param {Db} db
- * @param {{ userId: string, kind: 'DEPOSIT' | 'WITHDRAWAL', amount: bigint, now: Date }} input
+ * @param {{ kind: 'DEPOSIT' | 'WITHDRAWAL', networkCode: string | null, profile: { countryCode: string, currencyCode: string, networkCode: string | null, country: { currencyCode: string } } }} input
  */
-async function prepare(db, { userId, kind, amount, now }) {
+async function findNetwork(db, { kind, networkCode, profile }) {
+  const code = networkCode ?? profile.networkCode;
+  if (!code) return null;
+  const network = await db.paymentNetwork.findUnique({
+    where: { code },
+    select: {
+      code: true,
+      countryCode: true,
+      currencyCode: true,
+      providerCountry: true,
+      payinAvailable: true,
+      payoutAvailable: true,
+      otpRequired: true,
+    },
+  });
+  const usable =
+    network &&
+    network.countryCode === profile.countryCode &&
+    (kind === 'DEPOSIT' ? network.payinAvailable : network.payoutAvailable) &&
+    (network.currencyCode === profile.currencyCode || network.currencyCode === profile.country.currencyCode);
+  if (usable) return network;
+  // Un opérateur choisi à l'instant doit convenir ; celui du profil peut avoir fermé depuis.
+  if (networkCode) throw new PaymentError('network_unavailable');
+  return null;
+}
+
+/**
+ * Devis d'un paiement au moment de sa création : frais en vigueur, plafonds, numéro du joueur,
+ * opérateur, et montant réellement payé ou envoyé par le mobile money, dans sa monnaie, au taux
+ * du jour (un compte en dollars en RDC peut payer en francs : 10,20 $ → 29 070 FC).
+ *
+ * @param {Db} db
+ * @param {{ userId: string, kind: 'DEPOSIT' | 'WITHDRAWAL', amount: bigint, now: Date, networkCode?: string | null, needsNetwork?: boolean }} input
+ */
+async function prepare(db, { userId, kind, amount, now, networkCode = null, needsNetwork = false }) {
   const profile = await db.playerProfile.findUnique({
     where: { userId },
-    select: { currencyCode: true, mobileMoneyNumber: true },
+    select: {
+      currencyCode: true,
+      countryCode: true,
+      mobileMoneyNumber: true,
+      networkCode: true,
+      legalName: true,
+      country: { select: { currencyCode: true } },
+      user: { select: { email: true } },
+    },
   });
   if (!profile) throw new PaymentError('no_profile');
-  const [fees, limits, account] = await Promise.all([
+  const network = await findNetwork(db, { kind, networkCode, profile });
+  if (needsNetwork && !network) throw new PaymentError('network_unavailable');
+  const payCode = network?.currencyCode ?? profile.country.currencyCode;
+  const [fees, limits, account, payUnit] = await Promise.all([
     getFeeConfig({ at: now, db }),
     getPaymentLimits(profile.currencyCode, { at: now, db }),
     getRatedCurrency(profile.currencyCode, { db }),
+    payCode === profile.currencyCode ? null : getRatedCurrency(payCode, { db }),
   ]);
   const limit = checkPaymentLimit(kind, amount, limits);
   if (limit) throw new PaymentError(limit.problem === 'min' ? 'limit_min' : 'limit_max', { bound: limit.bound });
   const quote = paymentQuote(kind, amount, fees);
   if (quote.ledgerAmount <= 0n || quote.providerAmount <= 0n) throw new PaymentError('limit_min');
   // Montant réellement demandé au fournisseur, figé avec les taux du jour.
+  const payTo = payUnit ?? account;
   const pay = {
-    payCurrency: profile.currencyCode,
-    payAmount: quote.providerAmount,
+    payCurrency: payTo.code,
+    payAmount: payAmountOf(quote.providerAmount, account, payTo),
     accountRate: account.rate,
-    payRate: account.rate,
+    payRate: payTo.rate,
+    network: network?.code ?? null,
   };
-  return { profile, quote, pay };
+  return { profile, quote, pay, network };
 }
 
 /**
  * Devis affiché avant la confirmation (mêmes règles que la création, sans rien écrire).
  *
- * @param {{ userId: string, kind: 'DEPOSIT' | 'WITHDRAWAL', amount: bigint, now?: Date }} input
+ * @param {{ userId: string, kind: 'DEPOSIT' | 'WITHDRAWAL', amount: bigint, now?: Date, networkCode?: string | null }} input
  * @param {{ db?: Db }} [options]
  */
-export async function previewPayment({ userId, kind, amount, now = new Date() }, { db = prisma } = {}) {
-  return (await prepare(db, { userId, kind, amount, now })).quote;
+export async function previewPayment(
+  { userId, kind, amount, now = new Date(), networkCode = null },
+  { db = prisma } = {},
+) {
+  const { quote, pay } = await prepare(db, { userId, kind, amount, now, networkCode });
+  return { ...quote, ...pay };
 }
 
 /**
  * Crée un dépôt et demande l'encaissement au fournisseur. Le joueur valide ensuite sur son
  * téléphone ; le solde ne change qu'à la notification de réussite.
  *
- * @param {{ userId: string, amount: bigint, idempotencyKey: string, provider: PaymentProvider, now?: Date }} input
+ * @param {{ userId: string, amount: bigint, idempotencyKey: string, provider: PaymentProvider, networkCode?: string | null, now?: Date }} input
  * @param {{ db?: Db }} [options]
  * @returns {Promise<Payment>}
  */
 export async function createDeposit(
-  { userId, amount, idempotencyKey, provider, now = new Date() },
+  { userId, amount, idempotencyKey, provider, networkCode = null, now = new Date() },
   { db = prisma } = {},
 ) {
   const existing = await findByIdempotencyKey(db, userId, idempotencyKey);
   if (existing) return existing;
-  const { profile, quote, pay } = await prepare(db, { userId, kind: 'DEPOSIT', amount, now });
+  const { profile, quote, pay } = await prepare(db, {
+    userId,
+    kind: 'DEPOSIT',
+    amount,
+    now,
+    networkCode,
+    needsNetwork: provider.needsNetwork === true,
+  });
   const expiresAt = new Date(now.getTime() + (await getDepositExpiryMinutes({ at: now, db })) * 60_000);
   let payment;
   try {
@@ -147,12 +208,12 @@ export async function createDeposit(
  * Crée un retrait : met le montant débité de côté, puis demande l'envoi au fournisseur.
  * Le code PIN doit avoir été vérifié avant (checkUserPin, dans sa propre transaction).
  *
- * @param {{ userId: string, amount: bigint, idempotencyKey: string, provider: PaymentProvider, now?: Date }} input
+ * @param {{ userId: string, amount: bigint, idempotencyKey: string, provider: PaymentProvider, networkCode?: string | null, now?: Date }} input
  * @param {{ db?: Db }} [options]
  * @returns {Promise<Payment>}
  */
 export async function createWithdrawal(
-  { userId, amount, idempotencyKey, provider, now = new Date() },
+  { userId, amount, idempotencyKey, provider, networkCode = null, now = new Date() },
   { db = prisma } = {},
 ) {
   if (!provider.supportsPayouts) throw new PaymentError('payouts_unavailable');
@@ -160,7 +221,14 @@ export async function createWithdrawal(
   if (existing) return existing;
   const expiryMinutes = await getDepositExpiryMinutes({ at: now, db });
   const payment = await inTransaction(db, async (tx) => {
-    const { profile, quote, pay } = await prepare(tx, { userId, kind: 'WITHDRAWAL', amount, now });
+    const { profile, quote, pay } = await prepare(tx, {
+      userId,
+      kind: 'WITHDRAWAL',
+      amount,
+      now,
+      networkCode,
+      needsNetwork: provider.needsNetwork === true,
+    });
     const id = randomUUID();
     const hold = withdrawalHoldJournal({
       userId,
@@ -219,8 +287,8 @@ export async function createWithdrawal(
 async function startWithProvider(db, payment, provider) {
   const request = {
     paymentId: payment.id,
-    amount: payment.providerAmount,
-    currency: payment.currency,
+    amount: payment.payAmount,
+    currency: payment.payCurrency,
     phoneNumber: payment.mobileMoneyNumber,
   };
   let providerRef;
@@ -278,8 +346,8 @@ async function succeedPayment(tx, payment) {
   };
   const journal =
     payment.kind === 'DEPOSIT'
-      ? depositJournal({ ...base, quote: quotes.deposit })
-      : withdrawalSettleJournal({ ...base, quote: quotes.withdrawal });
+      ? depositJournal({ ...base, quote: quotes.deposit, exchange: quotes.exchange })
+      : withdrawalSettleJournal({ ...base, quote: quotes.withdrawal, exchange: quotes.exchange });
   const { journalId } = await postJournal(tx, journal);
   if (payment.kind === 'DEPOSIT') await raiseRecord(tx, payment.userId, payment.currency);
   await queueNotification(tx, {
@@ -375,7 +443,8 @@ async function transition(tx, payment, event) {
   if (event.status === 'pending') return 'ignored';
 
   if (event.status === 'succeeded') {
-    if (event.amount !== payment.providerAmount || event.currency !== payment.currency) return flag();
+    // Le fournisseur parle dans la monnaie du mobile money : le montant réellement payé ou envoyé.
+    if (event.amount !== payment.payAmount || event.currency !== payment.payCurrency) return flag();
     if (payment.status === 'SUCCEEDED') return 'ignored';
     // Confirmation tardive d'un dépôt expiré chez nous : l'argent a bien été payé, on crédite.
     if (payment.status === 'PENDING' || (payment.status === 'EXPIRED' && payment.kind === 'DEPOSIT')) {

@@ -203,3 +203,54 @@ describe('retrait en deux temps', () => {
     });
   });
 });
+
+describe('compte en dollars payé en francs (position de change)', () => {
+  const usd = { userId: USER, currency: 'USD' };
+
+  it('dépôt de 10 $ payé 29 070 FC : chaque monnaie reste à zéro', () => {
+    const quote = quoteDeposit({ amount: 1_000n, rateBps: RATES.deposit, mode: 'added' });
+    const journal = depositJournal({
+      ...usd,
+      idempotencyKey: 'dep-fx',
+      quote,
+      exchange: { currency: 'CDF', amount: 29_070n },
+    });
+    expect(linesOf(journal)).toEqual({
+      'partner_float:CDF': -29_070n,
+      'fx_position:CDF': 29_070n,
+      'fx_position:USD': -1_020n,
+      'user_available:USD:user-1': 1_000n,
+      'fees_deposit:USD': 20n,
+    });
+    expect(journal.metadata).toMatchObject({ payCurrency: 'CDF', payAmount: '29070' });
+    expect(allowsNegative('FX_POSITION')).toBe(true);
+  });
+
+  it('retrait de 50 $ envoyé en francs : la position de change fournit les francs', () => {
+    const quote = quoteWithdrawal({ amount: 5_000n, rateBps: RATES.withdrawal, mode: 'added' });
+    const journal = withdrawalSettleJournal({
+      ...usd,
+      idempotencyKey: 'settle-fx',
+      quote,
+      exchange: { currency: 'CDF', amount: 142_500n },
+    });
+    expect(linesOf(journal)).toEqual({
+      'in_transit:USD': -5_100n,
+      'fees_withdrawal:USD': 100n,
+      'fx_position:USD': 5_000n,
+      'fx_position:CDF': -142_500n,
+      'partner_float:CDF': 142_500n,
+    });
+  });
+
+  it('sans conversion (même monnaie), rien ne passe par la position de change', () => {
+    const quote = quoteDeposit({ amount: 1_000n, rateBps: RATES.deposit, mode: 'added' });
+    const journal = depositJournal({
+      ...usd,
+      idempotencyKey: 'dep-usd',
+      quote,
+      exchange: { currency: 'USD', amount: 1_020n },
+    });
+    expect(Object.keys(linesOf(journal))).not.toContain('fx_position:USD');
+  });
+});

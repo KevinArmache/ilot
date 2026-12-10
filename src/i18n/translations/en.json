@@ -436,6 +436,7 @@
       "debited": "Taken from your balance",
       "sent": "Sent to your mobile money",
       "fee": "Îlot fee ({rate})",
+      "rate": "Today’s rate",
       "operatorFees": "Your mobile money operator may add its own fees: it shows them before you confirm."
     },
     "status": {
@@ -473,6 +474,7 @@
       "max": "The maximum amount is {amount} per operation.",
       "insufficient": "Your available balance is not enough for this withdrawal (fees included).",
       "payoutsUnavailable": "Withdrawals are not available yet.",
+      "networkUnavailable": "This operator is not available right now. Choose another one.",
       "unavailable": "The payment service is not responding. Try again in a few minutes.",
       "tooManyAttempts": "Too many requests. Try again in a minute.",
       "pin": {

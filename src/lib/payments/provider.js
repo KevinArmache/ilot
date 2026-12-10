@@ -34,6 +34,7 @@
  * @property {string} id
  * @property {boolean} supportsPayouts retraits possibles par ce fournisseur
  * @property {boolean} isTest aucun argent réel : l'écran le dit clairement
+ * @property {boolean} [needsNetwork] l'opérateur mobile money doit être choisi (SasPay)
  * @property {(request: PaymentRequest) => Promise<{ providerRef: string }>} createCollection dépôt
  * @property {(request: PaymentRequest) => Promise<{ providerRef: string }>} createPayout retrait
  * @property {(providerRef: string) => Promise<{ status: ProviderStatus, amount: bigint, currency: string } | null>} getStatus null : inconnu
