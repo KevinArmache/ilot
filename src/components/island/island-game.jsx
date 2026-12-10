@@ -13,7 +13,7 @@ import { initialQuality, saveQuality, useIslandStore, webglSupported } from './s
 
 // L'île à l'écran : la scène 3D (chargée après la page, sans rendu serveur) et ses commandes :
 // poser un élément gagné ou acheté, déplacer un élément, tourner la vue, choisir la qualité,
-// ouvrir la boutique. Après un dépôt réussi, l'île fait la fête une fois.
+// ouvrir la boutique. Après un dépôt réussi, une courte pluie de pièces tombe une fois.
 
 /**
  * @typedef {object} SceneCopy
@@ -152,7 +152,7 @@ export function IslandGame({
     return () => useIslandStore.getState().stopPlacing();
   }, []);
 
-  // Fête après un dépôt réussi, une seule fois par dépôt et par appareil.
+  // Pluie de pièces après un dépôt réussi, une seule fois par dépôt et par appareil.
   useEffect(() => {
     if (!celebrateKey) return;
     try {

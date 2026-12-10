@@ -3,7 +3,7 @@
 import { create } from 'zustand';
 
 // État de la scène 3D uniquement (section 11.6) : caméra, sélection, placement en cours,
-// panneau ouvert, fête après un dépôt, qualité graphique. Jamais de montant, de record, de droit ni d'inventaire : ces données
+// panneau ouvert, pluie de pièces après un dépôt, qualité graphique. Jamais de montant, de record, de droit ni d'inventaire : ces données
 // viennent du serveur en props et ne passent pas par ce store.
 
 /**
@@ -24,8 +24,8 @@ import { create } from 'zustand';
  * @property {number} rotation sens de l'élément en cours de placement (0 à 3)
  * @property {Quality | null} quality null tant que l’appareil n’est pas connu (pas de scène)
  * @property {boolean} unsupported pas de WebGL : un message remplace la scène
- * @property {boolean} partyPending fête demandée, lancée à la première image de la scène
- * @property {number} partyAt début de la fête (Date.now()), 0 sans fête
+ * @property {boolean} partyPending pluie de pièces demandée, lancée à la première image de la scène
+ * @property {number} partyAt début de la pluie de pièces (Date.now()), 0 sinon
  * @property {(turns: number) => void} turn
  * @property {(target: { x: number, z: number }, zoom?: number) => void} moveCamera
  * @property {(id: string | null) => void} select

@@ -21,7 +21,7 @@ import { useIslandStore } from './store';
 // états avec des durées tirées au hasard, pour ne jamais répéter une boucle visible. Ils
 // interagissent avec l'île (le chien cherche l'ombre des arbres, les oiseaux se posent sur les
 // arbres ou sur le toit, le voilier suit la côte actuelle), suivent l'heure du téléphone (chien
-// qui dort la nuit, feux d'artifice le soir) et font la fête après un dépôt réussi.
+// qui dort la nuit, feux d'artifice le soir). Après un dépôt réussi, une courte pluie de pièces.
 // État d'animation dans des refs, lu et écrit dans useFrame : jamais de rendu React par image.
 
 /** @typedef {import('./scene').SceneItem} SceneItem */
@@ -29,14 +29,14 @@ import { useIslandStore } from './store';
 
 const QUARTER = Math.PI / 2;
 const GRAVITY = 9.8;
-const PARTY_SECONDS = 6;
+const PARTY_SECONDS = 3;
 /** Arbres où le chien cherche l'ombre et où les oiseaux se posent (hauteur de la cime). */
 const TREE_TOPS = /** @type {Record<string, number>} */ ({ palm: 1.22, tree: 1.08, mango: 1.25 });
 
 /** @param {number} min @param {number} max */
 const between = (min, max) => min + Math.random() * (max - min);
 
-/** Fête en cours (quelques secondes après un dépôt réussi) ? */
+/** Pluie de pièces en cours (un court instant après un dépôt réussi) ? */
 export function partying() {
   const { partyAt } = useIslandStore.getState();
   return partyAt > 0 && (Date.now() - partyAt) / 1000 < PARTY_SECONDS;
@@ -109,9 +109,8 @@ function MangoTree({ item }) {
 
   useFrame((_, delta) => {
     const time = clock.value;
-    const party = partying();
     if (leaves.current) {
-      const gust = party ? 0.09 : 0.035;
+      const gust = 0.035;
       leaves.current.rotation.z = Math.sin(time * 1.3 + phase) * gust;
       leaves.current.rotation.x = Math.sin(time * 0.9 + phase * 2) * gust * 0.7;
     }
@@ -137,9 +136,8 @@ function MangoTree({ item }) {
         if (ripeness >= 0.6) material.color.copy(TURNING).lerp(RIPE, (ripeness - 0.6) / 0.4);
         if (ripeness >= 1) Object.assign(state, { stage: 'ripe', age: 0 });
       } else if (state.stage === 'ripe') {
-        // Une mangue mûre tombe toute seule, ou tout de suite pendant la fête.
-        if (state.age > state.hang || (party && Math.random() < delta))
-          Object.assign(state, { stage: 'fall', age: 0, vy: 0 });
+        // Une mangue mûre finit par tomber toute seule.
+        if (state.age > state.hang) Object.assign(state, { stage: 'fall', age: 0, vy: 0 });
       } else if (state.stage === 'fall') {
         state.vy -= GRAVITY * delta;
         mesh.position.y += state.vy * delta;
@@ -181,7 +179,7 @@ function MangoTree({ item }) {
 // Chien : se promène, court, joue, puis dort à l'ombre d'un arbre (et la nuit, à la niche)
 // ---------------------------------------------------------------------------------------------
 
-/** @typedef {'idle' | 'walk' | 'run' | 'play' | 'sleep' | 'party'} DogState */
+/** @typedef {'idle' | 'walk' | 'run' | 'play' | 'sleep'} DogState */
 
 const DOG_LEGS = [
   [-0.055, 0.11],
@@ -235,7 +233,6 @@ function Dog({ home, island, shade }) {
     waypoint: /** @type {{ x: number, z: number } | null} */ (null),
     then: /** @type {DogState} */ ('idle'),
     stride: 0,
-    partyAt: 0,
   });
 
   /** @param {{ x: number, z: number }} target @param {DogState} gait @param {DogState} then */
@@ -268,11 +265,6 @@ function Dog({ home, island, shade }) {
   useFrame((_, delta) => {
     const current = dogState.current;
     const time = clock.value;
-    const { partyAt } = useIslandStore.getState();
-    if (partyAt !== current.partyAt && partying()) {
-      current.partyAt = partyAt;
-      Object.assign(current, { state: 'party', timer: PARTY_SECONDS - 1 });
-    }
 
     if (current.state === 'walk' || current.state === 'run') {
       const goal = current.waypoint ?? current.target ?? door;
@@ -310,8 +302,8 @@ function Dog({ home, island, shade }) {
     current.stride += delta * (current.state === 'run' ? 18 : moving ? 10 : 0);
     const swing = moving ? Math.sin(current.stride) * (current.state === 'run' ? 0.9 : 0.55) : 0;
     const sleeping = current.state === 'sleep';
-    const jumping = current.state === 'play' || current.state === 'party';
-    const hop = jumping ? Math.abs(Math.sin(time * (current.state === 'party' ? 9 : 6))) * 0.18 : 0;
+    const jumping = current.state === 'play';
+    const hop = jumping ? Math.abs(Math.sin(time * 6)) * 0.18 : 0;
 
     if (root.current) {
       root.current.position.set(current.x, PLATEAU_HEIGHT + hop, current.z);
@@ -379,7 +371,7 @@ function FountainWater({ item }) {
     if (!mesh) return;
     const launch = () => {
       const angle = Math.random() * Math.PI * 2;
-      const spread = between(0.28, 0.5) * (partying() ? 1.5 : 1);
+      const spread = between(0.28, 0.5);
       return {
         x: 0,
         y: 0.62,
@@ -448,7 +440,6 @@ function Flock({ id, island, perches }) {
       null
     ),
   );
-  const partySeen = useRef(0);
 
   useFrame((_, delta) => {
     const time = clock.value;
@@ -468,10 +459,6 @@ function Flock({ id, island, perches }) {
         heading: 0,
       }));
     }
-    const { partyAt } = useIslandStore.getState();
-    const party = partying();
-    const scatter = party && partyAt !== partySeen.current;
-    if (scatter) partySeen.current = partyAt;
     const asleep = night.value > 0.7;
 
     birds.current.forEach((state, index) => {
@@ -481,15 +468,11 @@ function Flock({ id, island, perches }) {
         y: state.height + Math.sin(time * 2 + index) * 0.15,
         z: Math.sin(state.angle) * state.radius,
       });
-      // Pendant la fête, tout le monde s'envole.
-      if (scatter && (state.mode === 'perch' || state.mode === 'land')) {
-        Object.assign(state, { mode: 'takeoff', progress: 0, from: { ...state.position } });
-      }
       if (state.mode === 'fly') {
-        state.angle += (state.speed * (party ? 2 : 1) * delta * 4) / Math.max(2, state.radius);
+        state.angle += (state.speed * delta * 4) / Math.max(2, state.radius);
         state.position = circle();
         state.timer -= delta;
-        if (state.timer <= 0 && !party && perches.length) {
+        if (state.timer <= 0 && perches.length) {
           const perch = perches[Math.floor(Math.random() * perches.length)];
           const offset = (index - 1) * 0.16;
           Object.assign(state, {
@@ -612,7 +595,7 @@ function Sailboat({ id, index, island }) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Feux d'artifice : partent le soir, et en salve à chaque fête (dépôt, palier franchi)
+// Feux d'artifice : partent le soir
 // ---------------------------------------------------------------------------------------------
 
 const SPARKS = 480;
@@ -651,8 +634,6 @@ function Fireworks({ launchers }) {
     sparks:
       /** @type {{ alive: boolean, rocket: boolean, age: number, life: number, x: number, y: number, z: number, vx: number, vy: number, vz: number, color: Color }[]} */ ([]),
     next: /** @type {number[]} */ ([]),
-    queue: /** @type {{ at: number, launcher: number }[]} */ ([]),
-    partyAt: 0,
   });
   const buffers = useMemo(
     () => ({ positions: new Float32Array(SPARKS * 3).fill(-100), colors: new Float32Array(SPARKS * 3) }),
@@ -702,26 +683,13 @@ function Fireworks({ launchers }) {
       });
     };
 
-    // Le soir : une fusée de temps en temps ; à la fête : une salve.
-    const { partyAt } = useIslandStore.getState();
-    if (partyAt !== state.partyAt && partying()) {
-      state.partyAt = partyAt;
-      launchers.forEach((_, index) => {
-        for (let shot = 0; shot < 4; shot += 1)
-          state.queue.push({ at: time + shot * 0.45 + index * 0.2, launcher: index });
-      });
-    }
+    // Le soir : une fusée de temps en temps.
     launchers.forEach((_, index) => {
       state.next[index] ??= time + between(1, 4);
       if (night.value > 0.45 && time >= state.next[index]) {
         launch(index);
         state.next[index] = time + between(2.5, 7);
       }
-    });
-    state.queue = state.queue.filter((shot) => {
-      if (time < shot.at) return true;
-      launch(shot.launcher);
-      return false;
     });
 
     const positions = /** @type {Float32Array} */ (geometry.getAttribute('position').array);
@@ -794,10 +762,10 @@ function Fireworks({ launchers }) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Fête après un dépôt réussi : pièces d'or qui tombent sur l'île
+// Après un dépôt réussi : une courte pluie de pièces d'or sur l'île, rien de plus
 // ---------------------------------------------------------------------------------------------
 
-const COINS = 30;
+const COINS = 24;
 const coinMatrix = new Matrix4();
 const coinScale = new Vector3();
 
@@ -823,7 +791,7 @@ function Coins({ island }) {
         const distance = Math.sqrt(Math.random()) * spread;
         return {
           x: Math.cos(angle) * distance,
-          y: PLATEAU_HEIGHT + between(5, 10),
+          y: PLATEAU_HEIGHT + between(3, 6),
           z: Math.sin(angle) * distance,
           vy: 0,
           spin: Math.random() * Math.PI,
@@ -847,7 +815,7 @@ function Coins({ island }) {
           else piece.landed = 0;
         }
       } else piece.landed += delta;
-      const scale = piece.landed > 1.2 ? Math.max(0.001, 1 - (piece.landed - 1.2) / 0.6) : 1;
+      const scale = piece.landed > 0.5 ? Math.max(0.001, 1 - (piece.landed - 0.5) / 0.5) : 1;
       coinMatrix.makeRotationY(piece.spin).scale(coinScale.setScalar(scale)).setPosition(piece.x, piece.y, piece.z);
       coins.setMatrixAt(index, coinMatrix);
     });
@@ -860,7 +828,7 @@ function Coins({ island }) {
   );
 }
 
-/** Lance la fête demandée dès que la scène dessine sa première image. */
+/** Lance la pluie de pièces demandée dès que la scène dessine sa première image. */
 function PartyStarter() {
   useFrame(() => {
     if (useIslandStore.getState().partyPending) useIslandStore.getState().startParty();

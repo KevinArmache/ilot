@@ -519,7 +519,7 @@ function FrameWatch() {
   useFrame((_, delta) => {
     const sample = samples.current;
     if (sample.checked) return;
-    // Pendant la fête (pièces, feux d'artifice), la mesure reprend de zéro ensuite.
+    // Pendant la pluie de pièces, la mesure reprend de zéro ensuite.
     if (useIslandStore.getState().partyPending || partying()) {
       Object.assign(sample, { warmup: 0, time: 0, frames: 0 });
       return;

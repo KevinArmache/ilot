@@ -157,7 +157,7 @@ export function sailboatParts() {
   };
 }
 
-/** Pièce d'or des fêtes de dépôt. */
+/** Pièce d'or de la pluie de pièces après un dépôt. */
 export const coinGeometry = () =>
   merge([
     piece(new CylinderGeometry(0.11, 0.11, 0.025, 16), '#e5b93a', { rotation: [Math.PI / 2, 0, 0] }),

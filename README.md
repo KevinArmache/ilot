@@ -207,8 +207,8 @@ Règles qui en découlent :
   ses mangues, le chien se promène, joue et dort la nuit, l'eau de la fontaine coule, les oiseaux
   se posent sur les arbres et le toit, le voilier fait le tour de l'île, les feux d'artifice
   partent le soir. Oiseaux et voilier n'occupent pas de case (trois au plus par joueur).
-- **Fête** : au retour sur l'île après un dépôt réussi (moins d'un jour, une fois par appareil),
-  des pièces tombent, le chien saute, les oiseaux s'envolent et les feux d'artifice partent.
+- **Après un dépôt** : au retour sur l'île après un dépôt réussi (moins d'un jour, une fois par
+  appareil), une courte pluie de pièces d'or tombe sur l'île (environ 3 secondes).
 
 ## Classements
 
