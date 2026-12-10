@@ -58,6 +58,8 @@ function paymentErrorMessage(error, errors, money) {
   if (error.code === 'payouts_unavailable') return errors.payoutsUnavailable;
   if (error.code === 'network_unavailable') return errors.networkUnavailable;
   if (error.code === 'provider_refused' && error.reason.includes('otp')) return errors.otp;
+  // Numéro refusé (invalid_phone_number) : le joueur le corrige lui-même dans « Mon compte ».
+  if (error.code === 'provider_refused' && error.reason.includes('phone')) return errors.phone;
   if (error.code === 'provider_refused' && PLAYER_REFUSALS.has(error.reason)) return errors.refused;
   return errors.unavailable;
 }

@@ -34,7 +34,9 @@ import { Button, buttonClasses } from '@/components/ui/button';
  *     copy: import('@/components/shop/shop-panel').ShopPanelCopy,
  *   } | null,
  *   leaderboards: { intlLocale: string },
+ *   isAdmin?: boolean,
  * }} props
+ *   isAdmin : lien vers le panel dans le menu (le panel revérifie le rôle côté serveur)
  */
 export function IslandView({
   locale,
@@ -51,6 +53,7 @@ export function IslandView({
   scene,
   shop,
   leaderboards,
+  isAdmin = false,
 }) {
   const { island } = t;
   const card =
@@ -100,7 +103,8 @@ export function IslandView({
       />
 
       {/* Haut de l'écran : épargne et prochain palier */}
-      <header className="pointer-events-none absolute inset-x-0 top-0 z-10 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6">
+      {/* Menu ouvert : tout le haut passe devant les boutons du bas et les panneaux de l'île. */}
+      <header className="pointer-events-none absolute inset-x-0 top-0 z-10 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] has-[details[open]]:z-30 sm:px-6">
         <div className="flex items-start justify-between gap-2">
           <section
             aria-labelledby="balance-title"
@@ -131,7 +135,7 @@ export function IslandView({
                 {island.menu}
               </summary>
               <div
-                className={`absolute right-0 mt-2 max-h-[65dvh] w-[min(20rem,calc(100vw-1.5rem))] overflow-y-auto p-4 ${card} bg-white/95`}
+                className={`absolute right-0 z-30 mt-2 max-h-[65dvh] w-[min(20rem,calc(100vw-1.5rem))] overflow-y-auto p-4 ${card} bg-white/95`}
               >
                 <h2 className="text-xs font-semibold tracking-wide text-mist uppercase">{island.details}</h2>
                 <dl className="mt-2 grid grid-cols-3 gap-2 text-sm">
@@ -182,6 +186,15 @@ export function IslandView({
                   {t.myAccount.open}
                   <span aria-hidden="true">›</span>
                 </Link>
+                {isAdmin ? (
+                  <Link
+                    href="/admin"
+                    className="mt-3 flex items-center justify-between border-t border-line pt-3 text-sm font-semibold text-lagoon-deep hover:text-lagoon"
+                  >
+                    {t.admin.meta.title}
+                    <span aria-hidden="true">›</span>
+                  </Link>
+                ) : null}
                 <div className="mt-3 flex items-center justify-between gap-3 border-t border-line pt-3">
                   <LanguageSwitcher locale={locale} label={t.locale.label} />
                   <form action={signOutAction}>

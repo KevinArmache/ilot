@@ -213,14 +213,25 @@ test('un joueur accepte d’apparaître au classement, invite un ami, puis retir
   await expect(mine).toContainText('Toi');
   await expect(mine).toContainText('3 paliers');
 
-  // Pseudonyme et lien d'ami, depuis le compte.
+  // Numéro mobile money corrigé depuis le compte : un chiffre manquant est refusé tout de suite.
   await page.goto('/account');
-  await visible(page.getByLabel('Ton pseudonyme')).fill('12345678');
-  await page.getByRole('button', { name: 'Enregistrer' }).first().click();
+  const details = page.locator('#profile');
+  await visible(details.getByLabel('Numéro mobile money')).fill('81 234 567');
+  await details.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(details.getByText('Ce numéro n’est pas un numéro mobile valable', { exact: false })).toBeVisible();
+  await details.getByLabel('Numéro mobile money').fill('81 234 5678');
+  await details.getByLabel('Code PIN').fill('2580');
+  await details.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(details.getByText('Rien n’a changé.')).toBeVisible();
+
+  // Pseudonyme et lien d'ami, depuis le compte.
+  const nickname = page.locator('#pseudonym');
+  await visible(nickname.getByLabel('Ton pseudonyme')).fill('12345678');
+  await nickname.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.getByText('Pas plus de 4 chiffres d’affilée', { exact: false })).toBeVisible();
   const pseudonym = `Lagon-${project}`;
-  await visible(page.getByLabel('Ton pseudonyme')).fill(pseudonym);
-  await page.getByRole('button', { name: 'Enregistrer' }).first().click();
+  await visible(nickname.getByLabel('Ton pseudonyme')).fill(pseudonym);
+  await nickname.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.getByText('Pseudonyme enregistré.')).toBeVisible();
   await page.getByRole('button', { name: 'Créer un lien d’ami' }).click();
   const link = await page.getByLabel('Lien d’ami').inputValue();

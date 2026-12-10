@@ -308,7 +308,6 @@
     "metaTitle": "My island",
     "greeting": "Hello {name}",
     "equivalent": "about {amount}",
-    "onAccount": "on your account: {amount}",
     "balanceTitle": "Your savings",
     "available": "Available",
     "locked": "Locked",
@@ -432,7 +431,6 @@
       "empty": "Enter an amount to see the details.",
       "pays": "You pay",
       "credited": "Reaches your island",
-      "equivalent": "That is about",
       "debited": "Taken from your balance",
       "sent": "Sent to your mobile money",
       "fee": "Îlot fee ({rate})",
@@ -494,7 +492,8 @@
         "missing": "No PIN code is set on this account. Please contact support."
       },
       "otp": "The payment code is missing or no longer valid. Request a new one on your phone, then try again.",
-      "refused": "The operator refused the request. Check your mobile money number or choose another operator."
+      "refused": "The operator refused the request. Check your mobile money number or choose another operator.",
+      "phone": "Your mobile money number was not accepted. Correct it in “My account”, then try again."
     }
   },
   "vault": {
@@ -804,12 +803,32 @@
   "myAccount": {
     "metaTitle": "My account",
     "title": "My account",
-    "lead": "Your nickname, your country, your display currency, your consent for the rankings and your friends.",
+    "lead": "Your name and mobile money number, your nickname, your account currency, your consent for the rankings and your friends.",
     "open": "My account",
     "profile": {
       "title": "Profile",
       "name": "Full name",
-      "number": "Mobile money number"
+      "nameHint": "As it appears on your mobile money account.",
+      "number": "Mobile money number",
+      "numberHint": "The number that sends your deposits and receives your withdrawals, without the country code.",
+      "save": "Save",
+      "pending": "Saving…",
+      "saved": "Profile saved.",
+      "unchanged": "Nothing changed.",
+      "errors": {
+        "check": "Check the fields marked below.",
+        "name": "Enter your full name (2 to 120 characters).",
+        "number": "This is not a valid mobile number in your country. Check that no digit is missing.",
+        "nameLocked": "Your identity is verified: to change your name, please contact support."
+      }
+    },
+    "pin": {
+      "label": "PIN code",
+      "hint": "Your 4-digit code confirms the change.",
+      "format": "Enter your 4-digit PIN code.",
+      "wrong": "Wrong PIN code. {count} attempt(s) left before it locks.",
+      "locked": "Too many wrong codes: try again in 15 minutes.",
+      "missing": "No PIN code is set on this account. Please contact support."
     },
     "pseudonym": {
       "title": "Nickname",
@@ -827,18 +846,23 @@
       }
     },
     "country": {
-      "title": "My country",
+      "title": "My country and currency",
       "country": "Country",
-      "currency": "Account currency",
-      "lead": "Your local ranking is your country’s. Your country and your account currency are set when you sign up.",
-      "display": {
-        "label": "Display currency",
-        "auto": "Automatic: {currency}",
-        "hint": "Your amounts are shown in this currency, at today’s rate. Your account stays in {currency}: deposits, withdrawals and purchases are made in that currency.",
-        "save": "Save",
-        "pending": "Saving…",
-        "saved": "Display currency saved.",
-        "invalid": "Choose a currency from the list."
+      "lead": "Your local ranking is your country’s, chosen when you signed up."
+    },
+    "currency": {
+      "label": "Account currency",
+      "hint": "Your country’s currency or the US dollar. All your amounts are in this currency.",
+      "preview": "Your balance of {from} will become {to} at today’s rate.",
+      "save": "Change currency",
+      "pending": "Changing…",
+      "saved": "Account currency changed. Your balance was converted at today’s rate.",
+      "unchanged": "This is already your account currency.",
+      "errors": {
+        "not_allowed": "Choose your country’s currency or the US dollar.",
+        "vault": "You have money locked in the vault. You can change currency when the lock ends.",
+        "payment": "A recent deposit or withdrawal is not settled yet. Try again later.",
+        "no_profile": "Finish your first setup first."
       }
     },
     "consent": {

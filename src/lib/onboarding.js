@@ -1,9 +1,10 @@
 import { hasLocale } from '@/i18n/config';
-import { isE164 } from './phone.js';
+import { isE164, isMobileNumberOf } from './phone.js';
 import { checkNewPin } from './pin.js';
 
-// Premier réglage du joueur après l'inscription (module pur) : pays, monnaie, langue,
+// Premier réglage du joueur après l'inscription (sans accès à la base) : pays, monnaie, langue,
 // nom, numéro mobile money et code PIN. La base vérifie aussi pays, monnaie et indicatif.
+// Nom et numéro suivent les mêmes règles quand le joueur les corrige dans « Mon compte ».
 
 /**
  * @typedef {{ code: string, currencyCode: string, dialCode: string, isOpen: boolean, keepsLeadingZero?: boolean }} CountryOption
@@ -43,6 +44,32 @@ export function toInternationalNumber(input, dialCode, { keepsLeadingZero = fals
 }
 
 /**
+ * Numéro mobile money saisi dans le pays du joueur → E.164, s'il s'agit d'un vrai numéro mobile
+ * de ce pays (longueur et préfixe), sinon null.
+ *
+ * @param {string} input
+ * @param {Pick<CountryOption, 'code' | 'dialCode' | 'keepsLeadingZero'>} country
+ * @returns {string | null}
+ */
+export function parseMobileNumber(input, country) {
+  const number = toInternationalNumber(input, country.dialCode, { keepsLeadingZero: country.keepsLeadingZero });
+  return number && isMobileNumberOf(number, country.code) ? number : null;
+}
+
+/**
+ * Nom complet : espaces en trop retirés, 2 à 120 caractères ; sinon null.
+ *
+ * @param {unknown} value
+ * @returns {string | null}
+ */
+export function parseLegalName(value) {
+  const legalName = String(value ?? '')
+    .trim()
+    .replace(/\s+/g, ' ');
+  return legalName.length >= 2 && legalName.length <= 120 ? legalName : null;
+}
+
+/**
  * Valide le formulaire de premier réglage.
  *
  * @param {Record<string, unknown>} values
@@ -66,18 +93,18 @@ export function parseOnboarding(values, countries, { allowClosed = false } = {})
   const locale = text('locale');
   if (!hasLocale(locale)) errors.locale = 'required';
 
-  const legalName = text('legalName').replace(/\s+/g, ' ');
-  if (legalName.length < 2 || legalName.length > 120) errors.legalName = 'required';
+  const legalName = parseLegalName(values.legalName);
+  if (!legalName) errors.legalName = 'required';
 
-  const mobileMoneyNumber = country
-    ? toInternationalNumber(text('localNumber'), country.dialCode, { keepsLeadingZero: country.keepsLeadingZero })
-    : null;
+  const mobileMoneyNumber = country ? parseMobileNumber(text('localNumber'), country) : null;
   if (country && !mobileMoneyNumber) errors.localNumber = 'invalid';
 
   const pinProblem = checkNewPin(String(values.pin ?? ''), String(values.pinConfirmation ?? ''));
   if (pinProblem) errors.pin = pinProblem;
 
-  if (Object.keys(errors).length || !country || !mobileMoneyNumber || !hasLocale(locale)) return { ok: false, errors };
+  if (Object.keys(errors).length || !country || !legalName || !mobileMoneyNumber || !hasLocale(locale)) {
+    return { ok: false, errors };
+  }
   return {
     ok: true,
     data: {

@@ -1,7 +1,6 @@
 import 'server-only';
 import { randomUUID } from 'node:crypto';
 import { requireProfile } from '../dal.js';
-import { displayCodeOf } from '../display-money.js';
 import { prisma } from '../prisma.js';
 import { getFeeConfig, getPaymentLimits } from '../settings.js';
 import { getRatedCurrency } from '../rates/service.js';
@@ -56,15 +55,14 @@ async function loadNetworks(kind, profile) {
 }
 
 /**
- * Monnaie du compte, monnaie du pays et monnaie d'affichage avec leurs taux du jour : le montant
- * réellement payé ou envoyé dépend de l'opérateur choisi (un compte en dollars en RDC peut payer
- * en francs).
+ * Monnaie du compte et monnaie du pays avec leurs taux du jour : le montant réellement payé ou
+ * envoyé dépend de l'opérateur choisi (un compte en dollars en RDC peut payer en francs).
  *
- * @param {{ currencyCode: string, displayCurrencyCode: string | null, country: { currencyCode: string } }} profile
+ * @param {{ currencyCode: string, country: { currencyCode: string } }} profile
  * @returns {Promise<Record<string, import('./summary.js').RatedDisplay>>}
  */
 async function loadUnits(profile) {
-  const codes = [...new Set([profile.currencyCode, profile.country.currencyCode, displayCodeOf(profile)])];
+  const codes = [...new Set([profile.currencyCode, profile.country.currencyCode])];
   const rated = await Promise.all(codes.map((code) => getRatedCurrency(code)));
   return Object.fromEntries(
     rated.map((currency) => [
@@ -90,7 +88,6 @@ export async function loadPaymentScreen(kind) {
       units: {},
       networks: [],
       defaultNetwork: null,
-      displayCurrency: displayCodeOf(profile),
       idempotencyKey: '',
     };
   }
@@ -110,7 +107,6 @@ export async function loadPaymentScreen(kind) {
     units,
     networks,
     defaultNetwork: (remembered ?? networks[0])?.code ?? null,
-    displayCurrency: displayCodeOf(profile),
     // Clé du formulaire : un double envoi ne crée qu'un paiement.
     idempotencyKey: randomUUID(),
   };

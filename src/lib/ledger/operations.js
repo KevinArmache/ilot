@@ -225,6 +225,30 @@ export function purchaseJournal({ userId, currency, idempotencyKey, metadata = {
 }
 
 /**
+ * Changement de monnaie du compte : le disponible quitte l'ancienne monnaie pour la position de
+ * change, qui le rend dans la nouvelle (chaque monnaie reste à zéro). Le montant reçu, arrondi
+ * vers le bas, peut être nul pour un reste de moins d'une unité : il reste alors à Îlot.
+ *
+ * @param {{ userId: string, idempotencyKey: string, metadata?: Record<string, unknown>,
+ *   from: { currency: string, amount: bigint }, to: { currency: string, amount: bigint } }} input
+ */
+export function conversionJournal({ userId, idempotencyKey, metadata = {}, from, to }) {
+  assertPositiveAmount(from.amount, 'from.amount');
+  if (from.currency === to.currency) throw new RangeError('conversion needs two currencies');
+  return buildJournal({
+    kind: JOURNAL_KINDS.CONVERSION,
+    idempotencyKey,
+    metadata: { ...metadata, from: from.currency, fromAmount: from.amount, to: to.currency, toAmount: to.amount },
+    lines: withoutZeroLines([
+      { account: userAccount(USER_AVAILABLE, from.currency, userId), amount: -from.amount },
+      { account: platformAccount(FX_POSITION, from.currency), amount: from.amount },
+      { account: platformAccount(FX_POSITION, to.currency), amount: -to.amount },
+      { account: userAccount(USER_AVAILABLE, to.currency, userId), amount: to.amount },
+    ]),
+  });
+}
+
+/**
  * Écriture inverse : corrige un journal sans jamais le modifier.
  *
  * @param {{ id: string, lines: JournalLineInput[] }} original

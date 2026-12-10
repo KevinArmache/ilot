@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import Link from 'next/link';
-import { profileMoneyDisplay } from '@/lib/display-money';
-import { getRatedCurrencies } from '@/lib/rates/service';
+import { formatMoney } from '@/lib/money-format';
 import { fillTemplate } from '@/lib/email';
 import { lockDateRange } from '@/lib/vault/dates';
 import { formatCalendarDate, formatInstant } from '@/lib/vault/format';
@@ -21,16 +20,10 @@ export async function generateMetadata() {
 export default async function VaultPage({ searchParams }) {
   const locale = await getLocale();
   const screen = await loadVaultScreen(locale);
-  const [translations, params, rated] = await Promise.all([
-    loadTranslations(locale),
-    searchParams,
-    getRatedCurrencies(),
-  ]);
+  const [translations, params] = await Promise.all([loadTranslations(locale), searchParams]);
   const t = translations.vault;
   const { currency, country } = screen.profile;
-  // Blocages et historique dans la monnaie d'affichage ; le formulaire bloque dans celle du compte.
-  const view = profileMoneyDisplay(screen.profile, rated, locale);
-  const money = view.show;
+  const money = (/** @type {bigint} */ amount) => formatMoney(amount, currency, locale);
   const range = lockDateRange(screen.now, country.timeZone, screen.rules);
   const { active, history } = screen.vault;
 
@@ -86,7 +79,7 @@ export default async function VaultPage({ searchParams }) {
           {t.form.title}
         </h2>
         <p className="mt-2 mb-6 text-sm text-mist">
-          {fillTemplate(t.available, { amount: view.exact(screen.balances.available) })}
+          {fillTemplate(t.available, { amount: money(screen.balances.available) })}
         </p>
         <LockForm
           locale={locale}

@@ -308,7 +308,6 @@
     "metaTitle": "Mon île",
     "greeting": "Bonjour {name}",
     "equivalent": "soit environ {amount}",
-    "onAccount": "sur ton compte : {amount}",
     "balanceTitle": "Ton épargne",
     "available": "Disponible",
     "locked": "Bloqué",
@@ -432,7 +431,6 @@
       "empty": "Saisis un montant pour voir le détail.",
       "pays": "Tu paies",
       "credited": "Arrive sur ton île",
-      "equivalent": "Soit environ",
       "debited": "Retiré de ton solde",
       "sent": "Envoyé sur ton mobile money",
       "fee": "Frais Îlot ({rate})",
@@ -494,7 +492,8 @@
         "missing": "Aucun code PIN enregistré sur ce compte. Contacte l’assistance."
       },
       "otp": "Le code de paiement manque ou n’est plus valable. Demande-en un nouveau sur ton téléphone, puis réessaie.",
-      "refused": "L’opérateur a refusé la demande. Vérifie ton numéro mobile money ou choisis un autre opérateur."
+      "refused": "L’opérateur a refusé la demande. Vérifie ton numéro mobile money ou choisis un autre opérateur.",
+      "phone": "Ton numéro mobile money n’est pas accepté. Corrige-le dans « Mon compte », puis réessaie."
     }
   },
   "vault": {
@@ -804,12 +803,32 @@
   "myAccount": {
     "metaTitle": "Mon compte",
     "title": "Mon compte",
-    "lead": "Ton pseudonyme, ton pays, ta monnaie d’affichage, ton accord pour les classements et tes amis.",
+    "lead": "Ton nom et ton numéro mobile money, ton pseudonyme, la monnaie de ton compte, ton accord pour les classements et tes amis.",
     "open": "Mon compte",
     "profile": {
       "title": "Profil",
       "name": "Nom complet",
-      "number": "Numéro mobile money"
+      "nameHint": "Tel qu’il apparaît sur ton compte mobile money.",
+      "number": "Numéro mobile money",
+      "numberHint": "Le numéro qui envoie tes dépôts et reçoit tes retraits, sans l’indicatif du pays.",
+      "save": "Enregistrer",
+      "pending": "Enregistrement…",
+      "saved": "Profil enregistré.",
+      "unchanged": "Rien n’a changé.",
+      "errors": {
+        "check": "Vérifie les champs signalés.",
+        "name": "Écris ton nom complet (2 à 120 caractères).",
+        "number": "Ce numéro n’est pas un numéro mobile valable dans ton pays. Vérifie qu’il ne manque aucun chiffre.",
+        "nameLocked": "Ton identité est vérifiée : pour changer ton nom, contacte l’assistance."
+      }
+    },
+    "pin": {
+      "label": "Code PIN",
+      "hint": "Ton code à 4 chiffres confirme le changement.",
+      "format": "Saisis ton code PIN à 4 chiffres.",
+      "wrong": "Code PIN incorrect. Encore {count} essai(s) avant le blocage.",
+      "locked": "Trop de codes faux : réessaie dans 15 minutes.",
+      "missing": "Aucun code PIN enregistré sur ce compte. Contacte l’assistance."
     },
     "pseudonym": {
       "title": "Pseudonyme",
@@ -827,18 +846,23 @@
       }
     },
     "country": {
-      "title": "Mon pays",
+      "title": "Mon pays et ma monnaie",
       "country": "Pays",
-      "currency": "Monnaie du compte",
-      "lead": "Ton classement local est celui de ton pays. Ton pays et la monnaie de ton compte sont fixés à l’inscription.",
-      "display": {
-        "label": "Monnaie d’affichage",
-        "auto": "Automatique : {currency}",
-        "hint": "Tes montants s’affichent dans cette monnaie, au taux du jour. Ton compte reste en {currency} : dépôts, retraits et achats se font dans cette monnaie.",
-        "save": "Enregistrer",
-        "pending": "Enregistrement…",
-        "saved": "Monnaie d’affichage enregistrée.",
-        "invalid": "Choisis une monnaie de la liste."
+      "lead": "Ton classement local est celui de ton pays, choisi à l’inscription."
+    },
+    "currency": {
+      "label": "Monnaie du compte",
+      "hint": "La monnaie de ton pays ou le dollar. Tous tes montants sont dans cette monnaie.",
+      "preview": "Ton solde de {from} deviendra {to} au taux du jour.",
+      "save": "Changer de monnaie",
+      "pending": "Changement…",
+      "saved": "Monnaie du compte changée. Ton solde a été converti au taux du jour.",
+      "unchanged": "C’est déjà la monnaie de ton compte.",
+      "errors": {
+        "not_allowed": "Choisis la monnaie de ton pays ou le dollar.",
+        "vault": "Tu as de l’argent bloqué dans le coffre-fort. Tu pourras changer de monnaie à la fin du blocage.",
+        "payment": "Un dépôt ou un retrait récent n’est pas encore réglé. Réessaie plus tard.",
+        "no_profile": "Termine d’abord ton premier réglage."
       }
     },
     "consent": {

@@ -3,9 +3,14 @@ import { requireProfile } from '@/lib/dal';
 import { countryName, currencyName } from '@/lib/countries';
 import { fillTemplate } from '@/lib/email';
 import { listFriends } from '@/lib/friends/service';
+import { getBalances } from '@/lib/ledger/balances';
+import { formatMoney } from '@/lib/money-format';
+import { prisma } from '@/lib/prisma';
 import { getRatedCurrencies } from '@/lib/rates/service';
+import { accountCurrencyChoices } from '@/lib/rules/currency-change';
+import { convertDown } from '@/lib/rules/exchange';
 import { getFriendRules } from '@/lib/settings';
-import { DisplayCurrencyForm, PseudonymForm } from '@/components/account/profile-forms';
+import { AccountCurrencyForm, ProfileDetailsForm, PseudonymForm } from '@/components/account/profile-forms';
 import { FriendsSection } from '@/components/friends/friends-section';
 import { buttonClasses } from '@/components/ui/button';
 import { PaymentScreen } from '@/views/payment-screen';
@@ -13,8 +18,8 @@ import { intlLocales } from '@/i18n/config';
 import { getLocale } from '@/i18n/server';
 import { loadTranslations } from '@/i18n/translations';
 
-// Compte du joueur (section 6.3) : profil, pseudonyme, pays et monnaie d'affichage, accord pour
-// les classements publics et amis.
+// Compte du joueur (section 6.3) : nom et numéro mobile money, pseudonyme, pays et monnaie du
+// compte, accord pour les classements publics et amis.
 
 export async function generateMetadata() {
   const t = await loadTranslations(await getLocale());
@@ -41,18 +46,38 @@ function Section({ id, title, aside, children }) {
 export default async function AccountPage() {
   const { session, profile } = await requireProfile();
   const locale = await getLocale();
-  const [translations, rated, friends, rules] = await Promise.all([
+  const [translations, rated, friends, rules, balances] = await Promise.all([
     loadTranslations(locale),
     getRatedCurrencies(),
     listFriends(session.user.id),
     getFriendRules(),
+    getBalances(prisma, session.user.id, profile.currencyCode),
   ]);
   const t = translations.myAccount;
-  const accountCurrency = currencyName(profile.currencyCode, locale);
-  const countryCurrency = rated.get(profile.country.currencyCode);
-  const currencies = [...rated.values()]
-    .map((currency) => ({ code: currency.code, label: `${currencyName(currency.code, locale)} (${currency.symbol})` }))
-    .sort((a, b) => a.label.localeCompare(b.label, intlLocales[locale]));
+  // Monnaie du compte : celle du pays ou le dollar, avec ce que deviendrait le solde disponible.
+  const current = rated.get(profile.currencyCode);
+  const currencies = accountCurrencyChoices(profile.country.currencyCode).flatMap((code) => {
+    const target = rated.get(code);
+    if (!target) return [];
+    const converted = current && code !== current.code && balances.available > 0n;
+    return [
+      {
+        code,
+        label: `${currencyName(code, locale)} (${target.symbol})`,
+        preview: converted
+          ? fillTemplate(t.currency.preview, {
+              from: formatMoney(balances.available, current, locale),
+              to: formatMoney(convertDown(balances.available, current, target), target, locale),
+            })
+          : null,
+      },
+    ];
+  });
+  // Numéro sans l'indicatif, affiché devant le champ.
+  const { dialCode } = profile.country;
+  const localNumber = profile.mobileMoneyNumber.startsWith(dialCode)
+    ? profile.mobileMoneyNumber.slice(dialCode.length)
+    : profile.mobileMoneyNumber;
   const dates = new Intl.DateTimeFormat(intlLocales[locale], {
     dateStyle: 'long',
     timeZone: profile.country.timeZone,
@@ -62,16 +87,13 @@ export default async function AccountPage() {
     <PaymentScreen title={t.title} lead={t.lead} backLabel={translations.payments.backToIsland}>
       <div className="divide-y divide-line">
         <Section id="profile" title={t.profile.title}>
-          <dl className="grid gap-3 text-sm sm:grid-cols-2">
-            <div>
-              <dt className="text-xs text-mist">{t.profile.name}</dt>
-              <dd className="font-semibold break-words text-ink">{profile.legalName}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-mist">{t.profile.number}</dt>
-              <dd className="font-semibold text-ink tabular-nums">{profile.mobileMoneyNumber}</dd>
-            </div>
-          </dl>
+          <ProfileDetailsForm
+            legalName={profile.legalName}
+            localNumber={localNumber}
+            dialCode={dialCode}
+            copy={t.profile}
+            pinCopy={t.pin}
+          />
         </Section>
 
         <Section id="pseudonym" title={t.pseudonym.title}>
@@ -79,30 +101,12 @@ export default async function AccountPage() {
         </Section>
 
         <Section id="country" title={t.country.title}>
-          <dl className="mb-5 grid gap-3 text-sm sm:grid-cols-2">
-            <div>
-              <dt className="text-xs text-mist">{t.country.country}</dt>
-              <dd className="font-semibold text-ink">{countryName(profile.countryCode, locale)}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-mist">{t.country.currency}</dt>
-              <dd className="font-semibold text-ink">
-                {accountCurrency} ({profile.currency.symbol})
-              </dd>
-            </div>
+          <dl className="mb-2 text-sm">
+            <dt className="text-xs text-mist">{t.country.country}</dt>
+            <dd className="font-semibold text-ink">{countryName(profile.countryCode, locale)}</dd>
           </dl>
           <p className="mb-5 text-sm text-mist">{t.country.lead}</p>
-          <DisplayCurrencyForm
-            value={profile.displayCurrencyCode ?? ''}
-            options={currencies}
-            copy={{
-              ...t.country.display,
-              auto: fillTemplate(t.country.display.auto, {
-                currency: `${currencyName(profile.country.currencyCode, locale)} (${countryCurrency?.symbol ?? profile.country.currencyCode})`,
-              }),
-              hint: fillTemplate(t.country.display.hint, { currency: accountCurrency }),
-            }}
-          />
+          <AccountCurrencyForm value={profile.currencyCode} options={currencies} copy={t.currency} pinCopy={t.pin} />
         </Section>
 
         <Section id="consent" title={t.consent.title}>

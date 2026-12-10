@@ -148,3 +148,21 @@ export function rateChangeBps(previous, next) {
   const difference = next > previous ? next - previous : previous - next;
   return mulDivHalfUp(difference, 10_000n, previous);
 }
+
+/**
+ * Conversion arrondie vers le bas : pour changer la monnaie d'un compte, le joueur ne gagne
+ * jamais sur l'arrondi (sinon des allers-retours FC ↔ $ créeraient de l'argent). Un reste de
+ * moins d'une unité peut donc devenir 0.
+ *
+ * @param {bigint} amount
+ * @param {CurrencyUnit & { rate: bigint }} from
+ * @param {CurrencyUnit & { rate: bigint }} to
+ * @returns {bigint}
+ */
+export function convertDown(amount, from, to) {
+  assertAmount(amount);
+  assertRate(from.rate);
+  assertRate(to.rate);
+  if (from.code === to.code) return amount;
+  return (amount * to.rate * unitScale(to.decimals)) / (from.rate * unitScale(from.decimals));
+}

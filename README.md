@@ -30,6 +30,10 @@ Tout le monde se connecte par **e-mail et mot de passe** (une seule instance Bet
 - Parcours joueur : `/sign-up` → lien reçu par e-mail → `/onboarding` (pays, monnaie, langue,
   nom complet, numéro mobile money, code PIN) → `/island`. Un joueur sans profil est renvoyé vers
   `/onboarding`. Niveau KYC 1 = adresse confirmée + nom + numéro mobile money.
+- Numéro mobile money : vérifié avec le plan de numérotation du pays (`libphonenumber-js`,
+  `src/lib/phone.js`) : longueur exacte et préfixe d'un réseau mobile. Un numéro auquel il manque
+  un chiffre est refusé à la saisie, avant que SasPay ne le refuse au dépôt.
+- Administrateurs : le menu de l'île affiche un lien « Administration » vers `/admin`.
 - Pays : tous fermés au départ. Un administrateur les ouvre dans `/admin/countries` (journal d'audit).
   Un administrateur peut faire son premier réglage dans un pays encore fermé, pour essayer le jeu
   avant l'ouverture ; les joueurs ne voient que les pays ouverts.
@@ -282,12 +286,17 @@ Règles qui en découlent :
   Le retrait se fait en un geste. Chaque accord et chaque retrait sont gardés dans
   `leaderboard_consent` (table en ajout seul) ; la base refuse toute autre façon de rendre un
   profil public. Sans accord, le joueur voit sa place pour lui seul (« Tu serais 12ᵉ »).
-- **Compte** (`/account`) : pseudonyme (3 à 24 caractères, jamais 5 chiffres de suite, mots
-  refusés dans `leaderboards.blockedWords`), pays, monnaie d'affichage, accord et amis.
-- **Monnaie d'affichage** (`playerProfile.displayCurrencyCode`, vide : celle du pays) : l'île et
-  le coffre-fort montrent les montants dans la monnaie choisie, au taux du jour
-  (`src/lib/display-money.js`). Le compte garde sa monnaie : dépôts, retraits, blocages et achats
-  s'y font, et le montant exact reste affiché à côté.
+- **Compte** (`/account`) : nom complet et numéro mobile money (code PIN demandé, audit
+  `profile.updated` avec numéros masqués ; le nom ne change plus au niveau KYC 2), pseudonyme
+  (3 à 24 caractères, jamais 5 chiffres de suite, mots refusés dans `leaderboards.blockedWords`),
+  pays, monnaie du compte, accord et amis.
+- **Monnaie du compte** : une seule monnaie, celle du pays ou le dollar, que le joueur peut
+  changer dans « Mon compte » avec son code PIN (`src/lib/account-currency.js`). Le disponible
+  est converti au taux du jour, arrondi vers le bas, par la position de change (journal
+  `CONVERSION`) ; le record de l'île passe dans la nouvelle monnaie sans gagner ni perdre de
+  palier, et aucun événement de record n'est créé. Refusé pendant un blocage du coffre-fort, un
+  paiement en cours ou dans les 7 jours après un dépôt expiré (le fournisseur peut encore le
+  confirmer). La base garde le profil et l'île dans la même monnaie.
 - **Amis** : lien à usage unique valable 7 jours (`friends.inviteHours`), seule son empreinte
   est gardée. Celui qui l'ouvre sans session se connecte et revient sur le lien
   (`/sign-in?next=`, limité aux liens d'ami). Chacun peut retirer l'amitié ; 200 amis au plus

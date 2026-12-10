@@ -153,6 +153,7 @@ enum LedgerJournalKind {
   PURCHASE
   REVERSAL
   ADJUSTMENT
+  CONVERSION
 }
 
 model LedgerAccount {
@@ -252,9 +253,7 @@ model Currency {
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
   countries      Country[]
-  profiles       PlayerProfile[]  @relation("AccountCurrency")
-  /// Profils qui affichent leurs montants dans cette monnaie
-  shownTo        PlayerProfile[]  @relation("DisplayCurrency")
+  profiles       PlayerProfile[]
   islands        Island[]
   vaultLocks     VaultLock[]
   shopPrices     ShopItemPrice[]
@@ -339,34 +338,32 @@ model Country {
 
 /// Profil de jeu d'un joueur, rempli au premier réglage après l'inscription.
 model PlayerProfile {
-  userId              String          @id
-  user                User            @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Restrict)
-  countryCode         String          @db.Char(2)
-  country             Country         @relation(fields: [countryCode], references: [code], onDelete: Restrict, onUpdate: Restrict)
-  /// Monnaie du compte : celle du pays ou USD (D12)
-  currencyCode        String          @db.Char(3)
-  currency            Currency        @relation("AccountCurrency", fields: [currencyCode], references: [code], onDelete: Restrict, onUpdate: Restrict)
-  /// Monnaie dans laquelle le joueur voit ses montants, au taux du jour (vide : celle de son pays)
-  displayCurrencyCode String?         @db.Char(3)
-  displayCurrency     Currency?       @relation("DisplayCurrency", fields: [displayCurrencyCode], references: [code], onDelete: Restrict, onUpdate: Restrict)
-  locale              String
+  userId            String          @id
+  user              User            @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  countryCode       String          @db.Char(2)
+  country           Country         @relation(fields: [countryCode], references: [code], onDelete: Restrict, onUpdate: Restrict)
+  /// Monnaie du compte : celle du pays ou USD (D12). Le joueur peut la changer dans « Mon
+  /// compte » : son solde et le record de son île sont alors convertis au taux du jour.
+  currencyCode      String          @db.Char(3)
+  currency          Currency        @relation(fields: [currencyCode], references: [code], onDelete: Restrict, onUpdate: Restrict)
+  locale            String
   /// Nom et prénom tels que sur la pièce d'identité
-  legalName           String
+  legalName         String
   /// Numéro mobile money au format E.164 (dépôts et retraits)
-  mobileMoneyNumber   String
+  mobileMoneyNumber String
   /// Dernier opérateur choisi pour un dépôt ou un retrait (proposé la fois suivante)
-  networkCode         String?
-  network             PaymentNetwork? @relation(fields: [networkCode], references: [code], onDelete: Restrict, onUpdate: Restrict)
+  networkCode       String?
+  network           PaymentNetwork? @relation(fields: [networkCode], references: [code], onDelete: Restrict, onUpdate: Restrict)
   /// 1 : e-mail confirmé, nom et numéro ; 2 : pièce d'identité et selfie
-  kycLevel            Int             @default(1)
+  kycLevel          Int             @default(1)
   /// Pseudonyme des classements (D14) : généré au premier réglage, modifiable, jamais le nom réel
-  pseudonym           String
+  pseudonym         String
   /// Pseudonyme en minuscules et sans accents : deux joueurs n'ont jamais le même
-  pseudonymKey        String          @unique
+  pseudonymKey      String          @unique
   /// Accord pour les classements publics. Changé seulement par une ligne de leaderboardConsent
-  leaderboardPublic   Boolean         @default(false)
-  createdAt           DateTime        @default(now())
-  updatedAt           DateTime        @updatedAt
+  leaderboardPublic Boolean         @default(false)
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
 
   @@index([countryCode])
   @@map("playerProfile")

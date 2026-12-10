@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { parseOnboarding, toInternationalNumber } from './onboarding.js';
+import { parseMobileNumber, parseOnboarding, toInternationalNumber } from './onboarding.js';
 
 const COUNTRIES = [
   { code: 'CD', currencyCode: 'CDF', dialCode: '+243', isOpen: true },
-  { code: 'CI', currencyCode: 'XOF', dialCode: '+225', isOpen: false },
+  { code: 'CI', currencyCode: 'XOF', dialCode: '+225', isOpen: false, keepsLeadingZero: true },
 ];
 
 const valid = {
@@ -38,6 +38,23 @@ describe('toInternationalNumber', () => {
     ['+2250701020304', '+225', '+2250701020304'],
   ])('garde le 0 initial là où il fait partie du numéro : %s', (input, dialCode, expected) => {
     expect(toInternationalNumber(input, dialCode, { keepsLeadingZero: true })).toBe(expected);
+  });
+});
+
+describe('parseMobileNumber', () => {
+  const congo = COUNTRIES[0];
+
+  it('accepte un numéro mobile complet', () => {
+    expect(parseMobileNumber('081 234 5678', congo)).toBe('+243812345678');
+  });
+
+  it('refuse un numéro auquel il manque un chiffre (refusé ensuite par SasPay)', () => {
+    expect(parseMobileNumber('081 234 567', congo)).toBeNull();
+    expect(parseMobileNumber('+24381234567', congo)).toBeNull();
+  });
+
+  it('garde le 0 initial en Côte d’Ivoire', () => {
+    expect(parseMobileNumber('07 01 02 03 04', COUNTRIES[1])).toBe('+2250701020304');
   });
 });
 

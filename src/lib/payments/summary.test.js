@@ -111,28 +111,4 @@ describe('paymentSummaryLines', () => {
     });
     expect(result.map(([label]) => label)).toEqual(['Tu paies', 'Frais (2 %)', 'Arrive sur ton île']);
   });
-  it('une troisième monnaie d’affichage ajoute son équivalent, jamais une monnaie déjà montrée', () => {
-    const XOF = { code: 'XOF', symbol: 'FCFA', decimals: 0, rate: 600_000_000n };
-    const base = {
-      kind: /** @type {const} */ ('DEPOSIT'),
-      fee: 200n,
-      providerAmount: 10_200n,
-      ledgerAmount: 10_000n,
-      account: CDF,
-      pay: null,
-      payAmount: 10_200n,
-      locale: /** @type {const} */ ('fr'),
-    };
-    const withCopy = { ...copy, equivalent: 'Soit environ' };
-    const shown = (/** @type {Parameters<typeof paymentSummaryLines>[0]} */ input) =>
-      paymentSummaryLines(input, withCopy).map(({ label, value }) => [label, normalize(value)]);
-    // 10 000 FC = 5 $ = 3 000 FCFA
-    expect(shown({ ...base, display: XOF }).at(-1)).toEqual(['Soit environ', '3 000 FCFA']);
-    expect(shown({ ...base, display: CDF }).map(([label]) => label)).not.toContain('Soit environ');
-    expect(
-      shown({ ...base, account: USD, ledgerAmount: 500n, fee: 10n, providerAmount: 510n, pay: CDF, display: CDF }).map(
-        ([label]) => label,
-      ),
-    ).not.toContain('Soit environ');
-  });
 });

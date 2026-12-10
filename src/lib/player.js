@@ -5,6 +5,7 @@ import { Prisma } from '@prisma/client';
 import { prisma } from './prisma.js';
 import { hashPin } from './pin.js';
 import { recordAudit } from './audit.js';
+import { inTransaction } from './transaction.js';
 import { generatePseudonym, pseudonymKey } from './leaderboards/pseudonym.js';
 
 // Profil de jeu du joueur (rempli au premier réglage après l'inscription).
@@ -22,10 +23,9 @@ export const getPlayerProfile = cache(async (/** @type {string} */ userId) =>
       mobileMoneyNumber: true,
       networkCode: true,
       kycLevel: true,
-      displayCurrencyCode: true,
       pseudonym: true,
       leaderboardPublic: true,
-      country: { select: { code: true, timeZone: true, dialCode: true, currencyCode: true } },
+      country: { select: { code: true, timeZone: true, dialCode: true, currencyCode: true, keepsLeadingZero: true } },
       currency: { select: { code: true, symbol: true, decimals: true, smallMilestone: true, bigMilestone: true } },
     },
   }),
@@ -102,6 +102,71 @@ export async function saveOnboarding(tx, userId, input, pinHash, { headers } = {
     headers,
   });
   return { created: true };
+}
+
+export class ProfileDetailsError extends Error {
+  /** @param {'no_profile' | 'name_locked'} code */
+  constructor(code) {
+    super(`profile details: ${code}`);
+    this.name = 'ProfileDetailsError';
+    this.code = code;
+  }
+}
+
+/**
+ * Numéro masqué pour le journal d'audit : indicatif et 2 derniers chiffres.
+ *
+ * @param {string} number
+ */
+function maskNumber(number) {
+  return `${number.slice(0, 4)}…${number.slice(-2)}`;
+}
+
+/**
+ * Nom complet et numéro mobile money corrigés par le joueur (code PIN vérifié avant). Le nom ne
+ * change plus une fois l'identité vérifiée (niveau KYC 2). Les paiements déjà créés gardent le
+ * numéro avec lequel ils sont partis.
+ *
+ * @param {{ userId: string, legalName: string, mobileMoneyNumber: string, headers?: Pick<Headers, 'get'> }} input
+ * @param {{ db?: import('./transaction.js').Db }} [options]
+ * @returns {Promise<{ changed: ('legalName' | 'mobileMoneyNumber')[] }>}
+ */
+export async function updateProfileDetails({ userId, legalName, mobileMoneyNumber, headers }, { db = prisma } = {}) {
+  return inTransaction(db, async (tx) => {
+    const profile = await tx.playerProfile.findUnique({
+      where: { userId },
+      select: { legalName: true, mobileMoneyNumber: true, kycLevel: true },
+    });
+    if (!profile) throw new ProfileDetailsError('no_profile');
+    /** @type {('legalName' | 'mobileMoneyNumber')[]} */
+    const changed = [];
+    if (legalName !== profile.legalName) {
+      if (profile.kycLevel >= 2) throw new ProfileDetailsError('name_locked');
+      changed.push('legalName');
+    }
+    if (mobileMoneyNumber !== profile.mobileMoneyNumber) changed.push('mobileMoneyNumber');
+    if (!changed.length) return { changed };
+
+    await tx.playerProfile.update({ where: { userId }, data: { legalName, mobileMoneyNumber }, select: { userId: true } });
+    // Le nom complet sert aussi aux recherches du panel.
+    if (changed.includes('legalName')) {
+      await tx.user.update({ where: { id: userId }, data: { name: legalName }, select: { id: true } });
+    }
+    await recordAudit(tx, {
+      actorId: userId,
+      action: 'profile.updated',
+      targetType: 'user',
+      targetId: userId,
+      data: {
+        changed,
+        ...(changed.includes('mobileMoneyNumber')
+          ? { numberBefore: maskNumber(profile.mobileMoneyNumber), numberAfter: maskNumber(mobileMoneyNumber) }
+          : {}),
+      },
+      headers,
+    });
+    return { changed };
+  });
 }
 
 /**
