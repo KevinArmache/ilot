@@ -6,6 +6,9 @@ const nextConfig = {
     agentFeedback: true,
     // forbidden() : un compte `user` qui ouvre /admin reçoit une vraie réponse 403.
     authInterrupts: true,
+    // Pages rendues à chaque requête (session, langue lue dans un cookie) : la vérification
+    // « navigation instantanée » de next dev ne porte que sur les segments qui exportent `instant`.
+    instantInsights: { validationLevel: 'manual-warning' },
   },
   cacheComponents: true,
   partialPrefetching: true,
