@@ -645,11 +645,6 @@
         "Si rien ne s’affiche, ouvre le menu du navigateur (⋮) et choisis « Installer l’application » ou « Ajouter à l’écran d’accueil ».",
         "Ouvre Îlot depuis ton écran d’accueil."
       ],
-      "desktop": [
-        "Clique sur « Installer Îlot », ou sur l’icône d’installation à droite de la barre d’adresse.",
-        "Ouvre Îlot depuis ton bureau ou ta liste d’applications."
-      ],
-      "desktopNote": "Îlot est fait pour le téléphone : tu peux aussi l’installer sur ton mobile.",
       "unsupported": "Ce navigateur ne permet pas d’installer Îlot. Ouvre ce lien dans Chrome sur Android, ou dans Safari sur iPhone."
     },
     "notifications": {
@@ -662,11 +657,7 @@
       "deniedLead": "Tu as refusé les notifications. Réactive-les dans les réglages, puis reviens ici.",
       "denied": {
         "ios": ["Ouvre Réglages, puis Notifications.", "Choisis Îlot et active « Autoriser les notifications »."],
-        "android": ["Ouvre Paramètres, puis Applications.", "Choisis Îlot, puis Notifications, et active-les."],
-        "desktop": [
-          "Clique sur le cadenas à gauche de l’adresse.",
-          "Autorise les notifications pour Îlot, puis recharge la page."
-        ]
+        "android": ["Ouvre Paramètres, puis Applications.", "Choisis Îlot, puis Notifications, et active-les."]
       },
       "retry": "J’ai réactivé les notifications",
       "unsupportedTitle": "Notifications indisponibles",

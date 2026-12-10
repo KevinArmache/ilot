@@ -64,7 +64,7 @@ Tout le monde se connecte par **e-mail et mot de passe** (une seule instance Bet
 | `PAYMENT_PROVIDER`                                     | `saspay` par défaut dès que `SASPAY_API_KEY` est là                     |
 | `PAYMENTS_TEST_SECRET`                                 | signature des événements du prestataire de test (32 caractères minimum) |
 | `SASPAY_API_KEY`, `SASPAY_ENV`                         | clé secrète SasPay et API visée (`live` par défaut, ou `sandbox`)       |
-| `SASPAY_WEBHOOK_SECRET`                                | secret du webhook SasPay ; sans lui, les notifications sont refusées    |
+| `SASPAY_WEBHOOK_SECRET`                                | secret du webhook SasPay ; sans lui, aucune notification n'est appliquée |
 | `SASPAY_PAYOUTS`                                       | retraits ouverts par défaut ; `off` les ferme                           |
 | `CRON_SECRET`                                          | jeton des tâches planifiées Vercel Cron (32 caractères minimum)         |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`                | clés Web Push (`npx web-push generate-vapid-keys`)                      |
@@ -144,8 +144,10 @@ Règles qui en découlent :
   échec confirmé.
 - **Webhook SasPay** : `https://<domaine>/api/payments/saspay/webhook`, signature
   `X-Webhook-Signature` (HMAC-SHA256 de `horodatage.corps`) vérifiée à temps constant,
-  `X-Webhook-Timestamp` à 5 minutes près. La page du paiement interroge aussi SasPay, au plus
-  6 fois par minute et par paiement.
+  `X-Webhook-Timestamp` à 5 minutes près. GET et HEAD répondent 200 ; tant que le secret n'est pas
+  réglé, une notification reçoit 200 sans être appliquée, pour que SasPay accepte l'adresse avant
+  de donner son secret. La page du paiement interroge aussi SasPay, au plus 6 fois par minute et
+  par paiement.
 - **Prestataire de test** (`PAYMENT_PROVIDER=test`) : événements signés en HMAC-SHA256, boutons
   « simuler » sur l'écran du paiement. Réservé aux parcours automatiques (`E2E_JOURNEY=1`, posé par
   `pnpm test:e2e:journey`) : jamais en développement, jamais quand `VERCEL_ENV=production`.
@@ -202,10 +204,12 @@ Règles qui en découlent :
   (`src/worker/sw.js`, servi à `/serwist/sw.js`, prérendu à la compilation). Scripts, styles,
   polices et images en cache ; pages et données toujours lues sur le réseau (jamais un ancien
   solde) ; sans réseau, la page « Hors ligne ».
-- **Portes d'entrée** (`src/components/pwa/`) : connexion, inscription, premier réglage et
-  écrans du joueur ne s'ouvrent que dans l'application installée (choix fait en CSS avec la
-  variante `installed:`, sans attendre JavaScript), puis avec les notifications activées sur
-  l'appareil. Instructions selon le téléphone (`src/lib/pwa/platform.js`). Toujours actives sur
+- **Portes d'entrée** (`src/components/pwa/`) : sur téléphone et tablette, connexion,
+  inscription, premier réglage et écrans du joueur ne s'ouvrent que dans l'application installée
+  (choix fait en CSS avec la variante `installed:`, sans attendre JavaScript), puis avec les
+  notifications activées sur l'appareil. Sur ordinateur, l'application s'ouvre directement (un
+  iPad qui se présente comme un Mac compte comme un ordinateur). Instructions selon le téléphone
+  (`src/lib/pwa/platform.js`). Toujours actives sur
   la production Vercel ; `PWA_GATES=off` les coupe ailleurs. Sans `VAPID_PUBLIC_KEY`, la porte
   des notifications est sautée et l'oubli est signalé dans les journaux.
 - **Mesure des abandons** : chaque appareil (identifiant anonyme tiré au hasard) est compté une

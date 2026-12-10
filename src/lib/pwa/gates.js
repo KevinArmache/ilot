@@ -1,5 +1,6 @@
-// Portes d'installation et de notifications (D9, section 6.1). Toujours actives sur la
-// production Vercel ; PWA_GATES=off les coupe en développement et pour les tests de bout en bout.
+// Portes d'installation et de notifications (D9, section 6.1), sur téléphone et tablette.
+// Toujours actives sur la production Vercel ; PWA_GATES=off les coupe en développement et pour
+// les tests de bout en bout.
 
 /** Événements mesurés aux portes (abandons, section 9.7). */
 export const GATE_EVENTS = /** @type {const} */ ([

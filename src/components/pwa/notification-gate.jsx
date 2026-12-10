@@ -15,7 +15,7 @@ import { isInstalled, recordGateEvent } from './device';
  * @property {string} error
  * @property {string} deniedTitle
  * @property {string} deniedLead
- * @property {{ ios: string[], android: string[], desktop: string[] }} denied
+ * @property {{ ios: string[], android: string[] }} denied
  * @property {string} retry
  * @property {string} unsupportedTitle
  * @property {string} unsupportedIos
@@ -170,7 +170,7 @@ export function NotificationGate({ publicKey, account, subscribed, platform, cop
   if (state === 'denied') {
     card = (
       <GateCard id="notifications-title" title={copy.deniedTitle} lead={copy.deniedLead}>
-        <GateSteps steps={copy.denied[platform.os]} />
+        <GateSteps steps={copy.denied[platform.os === 'ios' ? 'ios' : 'android']} />
         <button type="button" onClick={check} className={buttonClasses({ size: 'lg', className: 'mt-8 w-full' })}>
           {copy.retry}
         </button>

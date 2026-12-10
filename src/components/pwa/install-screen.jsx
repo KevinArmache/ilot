@@ -15,8 +15,6 @@ import { isInstalled, recordGateEvent } from './device';
  * @property {string[]} iosShare
  * @property {string} iosOpenSafari
  * @property {string[]} prompt
- * @property {string[]} desktop
- * @property {string} desktopNote
  * @property {string} unsupported
  */
 
@@ -81,7 +79,7 @@ export function InstallScreen({ platform, copy }) {
       ),
     );
   } else if (platform.install === 'prompt') {
-    steps = platform.os === 'desktop' ? copy.desktop : copy.prompt;
+    steps = copy.prompt;
   }
 
   return (
@@ -110,9 +108,6 @@ export function InstallScreen({ platform, copy }) {
           ) : null}
           {platform.install === 'unsupported' ? (
             <p className="mt-6 text-sm leading-relaxed text-ink">{copy.unsupported}</p>
-          ) : null}
-          {platform.os === 'desktop' ? (
-            <p className="mt-6 text-xs leading-relaxed text-mist">{copy.desktopNote}</p>
           ) : null}
         </>
       )}

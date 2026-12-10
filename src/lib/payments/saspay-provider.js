@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { toDecimalString } from '../money-format.js';
 import { SaspayError } from '../saspay/client.js';
-import { ProviderRequestError, WebhookSignatureError } from './provider.js';
+import { ProviderRequestError, WebhookNotConfiguredError, WebhookSignatureError } from './provider.js';
 
 // Fournisseur SasPay (https://docs.saspay.me), argent réel.
 // - Dépôt : POST /payments/softpay/ (le mobile money du joueur reçoit une demande à valider,
@@ -180,8 +180,8 @@ export function createSaspayProvider({ client, webhookSecret = '', payouts = fal
     },
 
     parseWebhook({ headers, body, now = new Date() }) {
-      // Sans secret, aucune notification ne peut être vérifiée : toutes sont refusées.
-      if (webhookSecret.length < 16) throw new WebhookSignatureError('webhook secret not configured');
+      // Sans secret, aucune notification ne peut être vérifiée : aucune n'est appliquée.
+      if (webhookSecret.length < 16) throw new WebhookNotConfiguredError();
       const signature = headers.get(SASPAY_SIGNATURE_HEADER) ?? '';
       const timestamp = headers.get(SASPAY_TIMESTAMP_HEADER) ?? '';
       if (!/^\d{1,12}$/.test(timestamp) || !/^[0-9a-f]{64}$/i.test(signature)) {

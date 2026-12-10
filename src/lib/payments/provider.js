@@ -49,7 +49,8 @@
  * @property {(request: PaymentRequest) => Promise<ProviderStart>} createPayout retrait
  * @property {(payment: { providerRef: string, kind: 'DEPOSIT' | 'WITHDRAWAL' }) => Promise<{ status: ProviderStatus, amount: bigint | string, currency: string } | null>} getStatus null : inconnu
  * @property {(request: { headers: Pick<Headers, 'get'>, body: string, now?: Date }) => ProviderEvent | null} parseWebhook
- *   lève WebhookSignatureError ; null : notification valable qui ne concerne aucun paiement (test…)
+ *   lève WebhookSignatureError (WebhookNotConfiguredError sans secret) ; null : notification valable
+ *   qui ne concerne aucun paiement (test…)
  */
 
 export class WebhookSignatureError extends Error {
@@ -57,6 +58,14 @@ export class WebhookSignatureError extends Error {
   constructor(message) {
     super(message);
     this.name = 'WebhookSignatureError';
+  }
+}
+
+/** Aucun secret réglé : la notification ne peut pas être vérifiée, elle n'est jamais appliquée. */
+export class WebhookNotConfiguredError extends WebhookSignatureError {
+  constructor() {
+    super('webhook secret not configured');
+    this.name = 'WebhookNotConfiguredError';
   }
 }
 

@@ -9,21 +9,20 @@ import { InstallScreen } from './install-screen';
 import { NotificationGate } from './notification-gate';
 
 /**
- * Portes d'entrée obligatoires (D9, section 6.1). D'abord l'installation : tant que l'application
- * ne tourne pas en mode installé, l'écran d'aide remplace la page (choix fait en CSS, sans
- * attendre JavaScript). Ensuite, pour un joueur connecté, les notifications.
+ * Portes d'entrée obligatoires sur téléphone et tablette (D9, section 6.1). D'abord
+ * l'installation : tant que l'application ne tourne pas en mode installé, l'écran d'aide
+ * remplace la page (choix fait en CSS, sans attendre JavaScript). Ensuite, pour un joueur
+ * connecté, les notifications. Sur ordinateur, l'application s'ouvre directement.
  *
  * @param {{ notifications?: boolean, frame?: boolean, children: import('react').ReactNode }} props
  */
 export async function PwaGate({ notifications = false, frame = false, children }) {
   if (!gatesEnabled()) return children;
 
-  const [requestHeaders, t, session] = await Promise.all([
-    headers(),
-    getTranslations(),
-    notifications ? getSession() : null,
-  ]);
-  const platform = detectPlatform(requestHeaders.get('user-agent'));
+  const platform = detectPlatform((await headers()).get('user-agent'));
+  if (platform.os === 'desktop') return children;
+
+  const [t, session] = await Promise.all([getTranslations(), notifications ? getSession() : null]);
 
   let content = children;
   const publicKey = notifications && session ? notificationPublicKey() : null;

@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import { SaspayError } from '../saspay/client.js';
-import { activeProviderId, ProviderRequestError, WebhookSignatureError } from './provider.js';
+import { activeProviderId, ProviderRequestError, WebhookNotConfiguredError, WebhookSignatureError } from './provider.js';
 import { createSaspayProvider, saspayAmount } from './saspay-provider.js';
 
 const SECRET = 'whsec_0123456789abcdef0123456789abcdef';
@@ -231,7 +231,7 @@ describe('fournisseur SasPay', () => {
     expect(() => provider.parseWebhook({ headers: new Headers(), body: success, now: NOW })).toThrow(/signature/);
   });
 
-  it('s’active dès que sa clé est là ; sans secret, toute notification est refusée', () => {
+  it('s’active dès que sa clé est là ; sans secret, aucune notification n’est appliquée', () => {
     const env = { PAYMENT_PROVIDER: 'saspay', SASPAY_API_KEY: 'sk_live_x', SASPAY_WEBHOOK_SECRET: SECRET };
     expect(activeProviderId(env)).toBe('saspay');
     expect(activeProviderId({ SASPAY_API_KEY: 'sk_live_x' })).toBe('saspay');
@@ -240,7 +240,7 @@ describe('fournisseur SasPay', () => {
     expect(activeProviderId({ ...env, PAYMENT_PROVIDER: 'test' })).toBeNull();
     const unsigned = createSaspayProvider({ client: fakeClient() });
     expect(() => unsigned.parseWebhook({ headers: signed(success), body: success, now: NOW })).toThrow(
-      /not configured/,
+      WebhookNotConfiguredError,
     );
   });
 });

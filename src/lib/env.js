@@ -50,8 +50,8 @@ export const serverEnvSchema = z.object({
       .string()
       .regex(/^sk_(live|test)_[A-Za-z0-9_-]{16,128}$/, 'SASPAY_API_KEY : clé secrète SasPay (sk_live_… ou sk_test_…)'),
   ),
-  // Secret de signature du webhook SasPay (affiché une seule fois à sa création). Sans lui, les
-  // notifications sont refusées et le statut des paiements vient des vérifications auprès de SasPay.
+  // Secret de signature du webhook SasPay (affiché une seule fois à sa création). Sans lui, aucune
+  // notification n'est appliquée et le statut des paiements vient des vérifications auprès de SasPay.
   SASPAY_WEBHOOK_SECRET: optional(z.string().min(16, 'SASPAY_WEBHOOK_SECRET doit contenir au moins 16 caractères')),
   // Retraits par SasPay, ouverts par défaut ; `off` les ferme (SasPay exige l'adresse IP du
   // serveur sur sa liste blanche).

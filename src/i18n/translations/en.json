@@ -645,11 +645,6 @@
         "If nothing shows up, open the browser menu (⋮) and choose “Install app” or “Add to Home screen”.",
         "Open Îlot from your home screen."
       ],
-      "desktop": [
-        "Click “Install Îlot”, or the install icon on the right of the address bar.",
-        "Open Îlot from your desktop or your app list."
-      ],
-      "desktopNote": "Îlot is made for phones: you can also install it on your mobile.",
       "unsupported": "This browser cannot install Îlot. Open this link in Chrome on Android, or in Safari on iPhone."
     },
     "notifications": {
@@ -662,8 +657,7 @@
       "deniedLead": "You refused notifications. Turn them back on in your settings, then come back here.",
       "denied": {
         "ios": ["Open Settings, then Notifications.", "Choose Îlot and turn on “Allow Notifications”."],
-        "android": ["Open Settings, then Apps.", "Choose Îlot, then Notifications, and turn them on."],
-        "desktop": ["Click the padlock left of the address.", "Allow notifications for Îlot, then reload the page."]
+        "android": ["Open Settings, then Apps.", "Choose Îlot, then Notifications, and turn them on."]
       },
       "retry": "I turned notifications back on",
       "unsupportedTitle": "Notifications unavailable",
