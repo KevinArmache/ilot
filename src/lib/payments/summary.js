@@ -15,6 +15,7 @@ import { unitRate } from './quote.js';
  * @property {string} sent
  * @property {string} fee libellé des frais, taux déjà rempli
  * @property {string} rate
+ * @property {string} [operatorFee]
  */
 
 /** @typedef {{ label: string, value: string, strong: boolean }} SummaryLine */
@@ -28,8 +29,10 @@ import { unitRate } from './quote.js';
  *   account: RatedDisplay,
  *   pay: RatedDisplay | null,
  *   payAmount: bigint,
+ *   operatorFee?: bigint | null,
  *   locale: import('@/i18n/config').Locale,
  * }} input
+ *   operatorFee : frais estimés que l'opérateur ajoute au montant payé (dépôt)
  * @param {SummaryCopy} copy
  * @returns {SummaryLine[]}
  */
@@ -49,9 +52,16 @@ export function paymentSummaryLines(input, copy) {
       ]
     : [];
   const feeLine = { label: copy.fee, value: inAccount(fee), strong: false };
+  const payUnit = pay ?? account;
+  /** @type {SummaryLine[]} */
+  const operator =
+    input.operatorFee && copy.operatorFee
+      ? [{ label: copy.operatorFee, value: `≈ ${formatMoney(input.operatorFee, payUnit, locale)}`, strong: false }]
+      : [];
   return kind === 'DEPOSIT'
     ? [
         { label: copy.pays, value: paid, strong: true },
+        ...operator,
         ...rate,
         feeLine,
         { label: copy.credited, value: inAccount(ledgerAmount), strong: true },

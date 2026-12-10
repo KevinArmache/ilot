@@ -195,6 +195,7 @@ describe('dépôts', () => {
         SECRET,
       );
       const event = provider.parseWebhook({ headers, body });
+      if (!event) throw new Error('event expected');
       expect((await applyProviderEvent('test', event, { db: tx })).outcome).toBe('applied');
       expect((await getBalances(tx, userId, 'CDF')).available).toBe(10_000n);
     });

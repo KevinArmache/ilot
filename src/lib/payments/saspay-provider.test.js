@@ -1,0 +1,241 @@
+import { createHmac } from 'node:crypto';
+import { describe, expect, it, vi } from 'vitest';
+import { SaspayError } from '../saspay/client.js';
+import { activeProviderId, ProviderRequestError, WebhookSignatureError } from './provider.js';
+import { createSaspayProvider, saspayAmount } from './saspay-provider.js';
+
+const SECRET = 'whsec_0123456789abcdef0123456789abcdef';
+const NOW = new Date('2026-12-10T12:00:00Z');
+
+/** @param {Partial<import('../saspay/client.js').SaspayClient>} [overrides] */
+function fakeClient(overrides = {}) {
+  return {
+    env: /** @type {const} */ ('live'),
+    get: vi.fn(async () => ({})),
+    getAll: vi.fn(async () => []),
+    post: vi.fn(async () => ({ id: 'txn_1', status: 'PENDING', checkout_url: '' })),
+    ...overrides,
+  };
+}
+
+/** @type {import('./provider.js').PaymentRequest} */
+const request = {
+  paymentId: '7d3f7c1e-1111-4222-8333-444455556666',
+  amount: 20_400n,
+  currency: 'CDF',
+  decimals: 0,
+  phoneNumber: '+243812345678',
+  network: { code: 'orange_cd', providerCountry: 'CD' },
+  customer: { email: 'joueur@example.com', legalName: 'Mbuyi Kalala Tshibanda' },
+};
+
+/**
+ * @param {string} body
+ * @param {{ secret?: string, at?: Date }} [options]
+ */
+function signed(body, { secret = SECRET, at = NOW } = {}) {
+  const timestamp = String(Math.floor(at.getTime() / 1000));
+  const signature = createHmac('sha256', secret).update(`${timestamp}.${body}`).digest('hex');
+  return new Headers({ 'x-webhook-signature': signature, 'x-webhook-timestamp': timestamp });
+}
+
+const success = JSON.stringify({
+  event: 'transaction.success',
+  data: {
+    id: 'txn_1',
+    reference: 'SP-1',
+    type: 'PAIEMENT',
+    status: 'SUCCESS',
+    amount: '20400.00',
+    fee: '959.00',
+    charged: '21359.00',
+    currency: 'CDF',
+    country: 'CD',
+    network: 'orange_cd',
+  },
+});
+
+describe('saspayAmount', () => {
+  it('écrit les montants avec au moins deux décimales', () => {
+    expect(saspayAmount(20_400n, 0)).toBe('20400.00');
+    expect(saspayAmount(1_020n, 2)).toBe('10.20');
+    expect(saspayAmount(5n, 2)).toBe('0.05');
+  });
+});
+
+describe('fournisseur SasPay', () => {
+  it('dépôt : softpay avec l’opérateur, le client et la clé d’idempotence', async () => {
+    const client = fakeClient({
+      post: vi.fn(async () => ({ id: 'txn_1', status: 'PENDING', checkout_url: 'https://pay.wave.com/c/abc' })),
+    });
+    const provider = createSaspayProvider({ client, webhookSecret: SECRET });
+    await expect(provider.createCollection({ ...request, otp: '123456' })).resolves.toEqual({
+      providerRef: 'txn_1',
+      checkoutUrl: 'https://pay.wave.com/c/abc',
+    });
+    expect(client.post).toHaveBeenCalledWith(
+      '/payments/softpay/',
+      {
+        amount: '20400.00',
+        currency: 'CDF',
+        country: 'CD',
+        network: 'orange_cd',
+        customer: {
+          email: 'joueur@example.com',
+          first_name: 'Mbuyi',
+          last_name: 'Kalala Tshibanda',
+          phone: '+243812345678',
+        },
+        description: 'Îlot',
+        metadata: { paymentId: request.paymentId },
+        fee_charge_mode: 'ADD_ON',
+        otp: '123456',
+      },
+      { idempotencyKey: request.paymentId },
+    );
+  });
+
+  it('dépôt sans page de l’opérateur, réseau en dollars de la RDC', async () => {
+    const client = fakeClient();
+    const provider = createSaspayProvider({ client, webhookSecret: SECRET });
+    const usd = {
+      ...request,
+      amount: 1_020n,
+      currency: 'USD',
+      decimals: 2,
+      network: { code: 'orange_cd_usd', providerCountry: 'XC' },
+    };
+    await expect(provider.createCollection(usd)).resolves.toEqual({ providerRef: 'txn_1', checkoutUrl: null });
+    expect(client.post).toHaveBeenCalledWith(
+      '/payments/softpay/',
+      expect.objectContaining({ amount: '10.20', currency: 'USD', country: 'XC', network: 'orange_cd_usd' }),
+      { idempotencyKey: request.paymentId },
+    );
+  });
+
+  it('retrait : payouts/initialize vers le numéro du joueur', async () => {
+    const client = fakeClient({ post: vi.fn(async () => ({ message: 'ok', id: 'txn_out' })) });
+    const provider = createSaspayProvider({ client, webhookSecret: SECRET, payouts: true });
+    expect(provider.supportsPayouts).toBe(true);
+    await expect(provider.createPayout(request)).resolves.toEqual({ providerRef: 'txn_out' });
+    expect(client.post).toHaveBeenCalledWith(
+      '/payouts/initialize/',
+      expect.objectContaining({
+        amount: '20400.00',
+        country: 'CD',
+        method: 'orange_cd',
+        recipient: { msisdn: '+243812345678' },
+        metadata: { paymentId: request.paymentId },
+      }),
+      { idempotencyKey: request.paymentId },
+    );
+  });
+
+  it('un refus clair n’est pas ambigu ; une coupure, un 409 ou un 429 le sont', async () => {
+    /** @param {SaspayError} error */
+    const failing = (error) =>
+      createSaspayProvider({
+        client: fakeClient({
+          post: vi.fn(async () => {
+            throw error;
+          }),
+        }),
+        webhookSecret: SECRET,
+      });
+    const refused = failing(new SaspayError('otp', { status: 422, code: 'prepayment_otp_missing' }));
+    await expect(refused.createCollection(request)).rejects.toMatchObject({
+      name: 'ProviderRequestError',
+      code: 'prepayment_otp_missing',
+      ambiguous: false,
+    });
+    for (const error of [
+      new SaspayError('down', { code: 'network', ambiguous: true }),
+      new SaspayError('busy', { status: 409, code: 'conflict' }),
+      new SaspayError('slow down', { status: 429, code: 'http_429' }),
+    ]) {
+      await expect(failing(error).createPayout(request)).rejects.toMatchObject({ ambiguous: true });
+    }
+    const noId = createSaspayProvider({ client: fakeClient({ post: vi.fn(async () => ({})) }), webhookSecret: SECRET });
+    await expect(noId.createCollection(request)).rejects.toBeInstanceOf(ProviderRequestError);
+    await expect(noId.createCollection({ ...request, network: null })).rejects.toMatchObject({
+      code: 'network_required',
+    });
+  });
+
+  it('statut : verify du dépôt ou du retrait', async () => {
+    const client = fakeClient({
+      get: vi.fn(async () => ({ id: 'txn_1', status: 'SUCCESS', requested_amount: '20400.00', currency: 'CDF' })),
+    });
+    const provider = createSaspayProvider({ client, webhookSecret: SECRET });
+    await expect(provider.getStatus({ providerRef: 'txn_1', kind: 'DEPOSIT' })).resolves.toEqual({
+      status: 'succeeded',
+      amount: '20400.00',
+      currency: 'CDF',
+    });
+    expect(client.get).toHaveBeenCalledWith('/payments/txn_1/verify/');
+    await provider.getStatus({ providerRef: 'txn/2', kind: 'WITHDRAWAL' });
+    expect(client.get).toHaveBeenLastCalledWith('/payouts/txn%2F2/verify/');
+
+    const silent = createSaspayProvider({
+      client: fakeClient({
+        get: vi.fn(async () => {
+          throw new SaspayError('down', { ambiguous: true });
+        }),
+      }),
+      webhookSecret: SECRET,
+    });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await expect(silent.getStatus({ providerRef: 'txn_1', kind: 'DEPOSIT' })).resolves.toBeNull();
+  });
+
+  it('notification signée : réussite, échec, annulation', () => {
+    const provider = createSaspayProvider({ client: fakeClient(), webhookSecret: SECRET });
+    expect(provider.parseWebhook({ headers: signed(success), body: success, now: NOW })).toMatchObject({
+      eventId: 'txn_1:transaction.success',
+      providerRef: 'txn_1',
+      status: 'succeeded',
+      amount: '20400.00',
+      currency: 'CDF',
+    });
+    const cancelled = success.replace('transaction.success', 'transaction.cancelled');
+    expect(provider.parseWebhook({ headers: signed(cancelled), body: cancelled, now: NOW })).toMatchObject({
+      eventId: 'txn_1:transaction.cancelled',
+      status: 'failed',
+      reason: 'saspay_cancelled',
+    });
+  });
+
+  it('notification sans paiement (essai, règlement) : acceptée sans effet', () => {
+    const provider = createSaspayProvider({ client: fakeClient(), webhookSecret: SECRET });
+    const ping = JSON.stringify({ event: 'webhook.test', data: {} });
+    expect(provider.parseWebhook({ headers: signed(ping), body: ping, now: NOW })).toBeNull();
+  });
+
+  it('refuse une signature fausse, absente ou trop vieille', () => {
+    const provider = createSaspayProvider({ client: fakeClient(), webhookSecret: SECRET });
+    const forged = success.replace('20400.00', '99999.00');
+    expect(() => provider.parseWebhook({ headers: signed(success), body: forged, now: NOW })).toThrow(
+      WebhookSignatureError,
+    );
+    expect(() =>
+      provider.parseWebhook({
+        headers: signed(success, { secret: 'another-secret-0123456789' }),
+        body: success,
+        now: NOW,
+      }),
+    ).toThrow(/mismatch/);
+    const old = new Date(NOW.getTime() - 6 * 60_000);
+    expect(() => provider.parseWebhook({ headers: signed(success, { at: old }), body: success, now: NOW })).toThrow(
+      /tolerance/,
+    );
+    expect(() => provider.parseWebhook({ headers: new Headers(), body: success, now: NOW })).toThrow(/signature/);
+  });
+
+  it('s’active seulement avec sa clé et le secret du webhook', () => {
+    const env = { PAYMENT_PROVIDER: 'saspay', SASPAY_API_KEY: 'sk_live_x', SASPAY_WEBHOOK_SECRET: SECRET };
+    expect(activeProviderId(env)).toBe('saspay');
+    expect(activeProviderId({ ...env, SASPAY_WEBHOOK_SECRET: '' })).toBeNull();
+    expect(activeProviderId({ ...env, SASPAY_API_KEY: '' })).toBeNull();
+    expect(() => createSaspayProvider({ client: fakeClient(), webhookSecret: '' })).toThrow(/WEBHOOK/);
+  });
+});

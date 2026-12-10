@@ -159,12 +159,13 @@ describe('compte en dollars payé en francs', () => {
           { db: tx },
         ),
       ).rejects.toBeInstanceOf(PaymentError);
-      await expect(
-        createDeposit(
-          { userId, amount: 1_000n, idempotencyKey: randomUUID(), provider: { ...provider, needsNetwork: true } },
-          { db: tx },
-        ),
-      ).rejects.toMatchObject({ code: 'network_unavailable' });
+      // L'opérateur choisi est mémorisé, puis proposé de nouveau.
+      const needsNetwork = { ...provider, needsNetwork: true };
+      const again = () =>
+        createDeposit({ userId, amount: 1_000n, idempotencyKey: randomUUID(), provider: needsNetwork }, { db: tx });
+      await expect(again()).resolves.toMatchObject({ network: 'orange_cd_usd', payCurrency: 'USD' });
+      await tx.playerProfile.update({ where: { userId }, data: { networkCode: null } });
+      await expect(again()).rejects.toMatchObject({ code: 'network_unavailable' });
     });
   });
 });

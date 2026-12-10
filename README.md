@@ -61,9 +61,11 @@ Tout le monde se connecte par **e-mail et mot de passe** (une seule instance Bet
 | `PIN_PEPPER`                                           | secret mêlé aux codes PIN avant hachage (32 caractères minimum)         |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | serveur SMTP des e-mails, par Nodemailer (facultatif en développement)  |
 | `EMAIL_FROM`                                           | expéditeur des e-mails, autorisé par ce serveur SMTP                    |
-| `PAYMENT_PROVIDER`                                     | prestataire de paiement actif (`test` pour l'instant)                   |
+| `PAYMENT_PROVIDER`                                     | prestataire de paiement actif : `saspay` (vide : paiements fermés)      |
 | `PAYMENTS_TEST_SECRET`                                 | signature des événements du prestataire de test (32 caractères minimum) |
 | `SASPAY_API_KEY`, `SASPAY_ENV`                         | clé secrète SasPay et API visée (`live` par défaut, ou `sandbox`)       |
+| `SASPAY_WEBHOOK_SECRET`                                | secret du webhook SasPay ; sans lui, les paiements SasPay sont fermés   |
+| `SASPAY_PAYOUTS`                                       | `on` ouvre les retraits (adresse IP fixe sur la liste blanche SasPay)   |
 | `CRON_SECRET`                                          | jeton des tâches planifiées Vercel Cron (32 caractères minimum)         |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`                | clés Web Push (`npx web-push generate-vapid-keys`)                      |
 | `VAPID_SUBJECT`                                        | contact donné aux services push (`mailto:` ou `https://`)               |
@@ -130,14 +132,32 @@ Règles qui en découlent :
   automatiquement. La liste est dans `/admin/payments`.
 - **Webhooks** : `POST /api/payments/<prestataire>/webhook`. Un même événement n'est appliqué
   qu'une fois (`paymentEvent`, unique par prestataire et identifiant).
+- **SasPay** (`src/lib/payments/saspay-provider.js`) : dépôt par `POST /payments/softpay/`, retrait
+  par `POST /payouts/initialize/`, statut par `GET /payments|payouts/{id}/verify/`. Le joueur
+  choisit son opérateur (mémorisé dans `playerProfile.networkCode`) ; le code à usage unique est
+  demandé pour les opérateurs qui l'exigent, et la page de l'opérateur (`checkoutUrl`, Wave…) est
+  proposée sur l'écran du paiement. Les frais de SasPay s'ajoutent au montant payé
+  (`fee_charge_mode: ADD_ON`), avec une estimation affichée avant l'envoi.
+- **Coupures** : l'identifiant du paiement sert de clé d'idempotence chez SasPay. Sans réponse
+  claire (réseau, délai, erreur 5xx, 409, 429), le paiement reste « en préparation » et la même
+  demande est refaite ; seul un refus clair le fait échouer. Un retrait n'est jamais rendu sans
+  échec confirmé.
+- **Webhook SasPay** : `https://<domaine>/api/payments/saspay/webhook`, signature
+  `X-Webhook-Signature` (HMAC-SHA256 de `horodatage.corps`) vérifiée à temps constant,
+  `X-Webhook-Timestamp` à 5 minutes près. La page du paiement interroge aussi SasPay, au plus
+  6 fois par minute et par paiement.
 - **Prestataire de test** (`PAYMENT_PROVIDER=test`) : événements signés en HMAC-SHA256, boutons
   « simuler » sur l'écran du paiement. Réservé aux parcours automatiques (`E2E_JOURNEY=1`, posé par
   `pnpm test:e2e:journey`) : jamais en développement, jamais quand `VERCEL_ENV=production`.
 - **Rapprochement** : Vercel Cron appelle chaque jour `/api/cron/reconcile` (jeton `CRON_SECRET`) :
   relance des paiements en attente, `verifyLedger()`, comptage des paiements à vérifier. Le
   résultat va au journal d'audit et sur le tableau de bord du panel.
-- **Plafonds** : réglage `payments.limits` par monnaie (valeurs provisoires en attendant les
-  niveaux de vérification d'identité).
+- **Plafonds** : en dollars dans `amounts.usd` (1 $ à 500 $ par opération, valeurs provisoires
+  en attendant les niveaux de vérification d'identité), convertis au taux du jour.
+- **Compte en dollars payé en monnaie locale** : avec un opérateur en francs, le montant est
+  converti au taux du jour et figé sur le paiement (`payCurrency`, `payAmount`, `accountRate`,
+  `payRate`). Le ledger passe par un compte `FX_POSITION` par monnaie, pour que chaque journal
+  s'équilibre dans chaque monnaie ; Îlot porte le risque de change.
 
 ## Monnaies et taux de change
 

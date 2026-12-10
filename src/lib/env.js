@@ -38,18 +38,23 @@ export const serverEnvSchema = z.object({
   SMTP_USER: optional(z.string().min(1)),
   SMTP_PASSWORD: optional(z.string().min(1)),
   EMAIL_FROM: optional(z.string().min(3)),
-  // Paiements : `test` (simulation locale, refusée sur la production Vercel). SasPay viendra
-  // avec sa documentation et ses clés (point ouvert n° 1). Vide : paiements fermés.
-  PAYMENT_PROVIDER: optional(z.enum(['test'])),
+  // Paiements : `saspay` (argent réel) ou `test` (simulation réservée aux parcours
+  // automatiques, refusée sur la production Vercel). Vide : paiements fermés.
+  PAYMENT_PROVIDER: optional(z.enum(['saspay', 'test'])),
   PAYMENTS_TEST_SECRET: optional(z.string().min(32, 'PAYMENTS_TEST_SECRET doit contenir au moins 32 caractères')),
   // SasPay (https://docs.saspay.me) : clé secrète du tableau de bord (sk_live_… ou sk_test_…)
-  // et API visée. Sert aux taux de change chaque jour, puis aux paiements.
+  // et API visée. Sert aux taux de change chaque jour et aux paiements.
   SASPAY_ENV: optional(z.enum(['live', 'sandbox'])),
   SASPAY_API_KEY: optional(
     z
       .string()
       .regex(/^sk_(live|test)_[A-Za-z0-9_-]{16,128}$/, 'SASPAY_API_KEY : clé secrète SasPay (sk_live_… ou sk_test_…)'),
   ),
+  // Secret de signature du webhook SasPay (affiché une seule fois à sa création) : sans lui,
+  // les paiements SasPay restent fermés.
+  SASPAY_WEBHOOK_SECRET: optional(z.string().min(16, 'SASPAY_WEBHOOK_SECRET doit contenir au moins 16 caractères')),
+  // Retraits par SasPay : `on` seulement quand l'adresse IP fixe du serveur est sur sa liste blanche.
+  SASPAY_PAYOUTS: optional(z.enum(['on'])),
   // Secret envoyé par Vercel Cron à /api/cron/* (en-tête Authorization: Bearer).
   CRON_SECRET: optional(z.string().min(32, 'CRON_SECRET doit contenir au moins 32 caractères')),
   // Notifications push (Web Push) : paire de clés VAPID (`web-push generate-vapid-keys`).

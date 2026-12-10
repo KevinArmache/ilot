@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatMoney, toDecimalString } from './money-format.js';
+import { formatMoney, fromDecimalString, toDecimalString } from './money-format.js';
 
 const CDF = { code: 'CDF', symbol: 'FC', decimals: 0 };
 const XOF = { code: 'XOF', symbol: 'FCFA', decimals: 0 };
@@ -35,5 +35,33 @@ describe('formatMoney', () => {
   it('suit les usages anglais', () => {
     expect(formatMoney(500n, USD, 'en')).toBe('$5.00');
     expect(normalize(formatMoney(100_000n, CDF, 'en'))).toBe('100,000 FC');
+  });
+});
+
+describe('fromDecimalString', () => {
+  it.each([
+    ['2500.00', 0, 2_500n],
+    ['2500', 0, 2_500n],
+    ['10.2', 2, 1_020n],
+    ['10.20', 2, 1_020n],
+    ['0.05', 2, 5n],
+    [2500, 0, 2_500n],
+    [10.2, 2, 1_020n],
+  ])('%s avec %s décimales → %s', (value, decimals, expected) => {
+    expect(fromDecimalString(value, decimals)).toBe(expected);
+  });
+
+  it.each([
+    ['2500.50', 0],
+    ['10.205', 2],
+    ['-5.00', 2],
+    ['1e3', 0],
+    ['', 0],
+    [' ', 2],
+    ['12,50', 2],
+    [null, 2],
+    [Number.NaN, 2],
+  ])('refuse %s avec %s décimales', (value, decimals) => {
+    expect(fromDecimalString(value, decimals)).toBeNull();
   });
 });

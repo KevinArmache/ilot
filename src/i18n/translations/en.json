@@ -437,7 +437,16 @@
       "sent": "Sent to your mobile money",
       "fee": "Îlot fee ({rate})",
       "rate": "Today’s rate",
-      "operatorFees": "Your mobile money operator may add its own fees: it shows them before you confirm."
+      "operatorFees": "Your mobile money operator may add its own fees: it shows them before you confirm.",
+      "operatorFee": "Operator fee, on top (estimate)"
+    },
+    "network": {
+      "label": "Mobile money operator",
+      "hint": "The one for your number. It will be suggested again next time."
+    },
+    "otp": {
+      "label": "Payment code",
+      "hint": "Enter the code you received here."
     },
     "status": {
       "metaTitle": "Payment status",
@@ -464,7 +473,9 @@
       "number": "Number",
       "date": "Date",
       "simulateSuccess": "Simulate: payment confirmed",
-      "simulateFailure": "Simulate: payment declined"
+      "simulateFailure": "Simulate: payment declined",
+      "checkout": "Confirm with the operator",
+      "checkoutLead": "Your operator asks you to confirm the payment on its page."
     },
     "errors": {
       "closed": "Deposits and withdrawals are not open yet.",
@@ -481,7 +492,9 @@
         "wrong": "Wrong PIN code. {count} attempt(s) left before it locks.",
         "locked": "Too many wrong codes: withdrawals are locked for 15 minutes.",
         "missing": "No PIN code is set on this account. Please contact support."
-      }
+      },
+      "otp": "The payment code is missing or no longer valid. Request a new one on your phone, then try again.",
+      "refused": "The operator refused the request. Check your mobile money number or choose another operator."
     }
   },
   "vault": {

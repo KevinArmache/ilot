@@ -9,6 +9,7 @@ import { formatMoney, toDecimalString } from '@/lib/money-format';
 import { parseMoneyInput } from '@/lib/money-input';
 import { checkPaymentLimit, payAmountOf, paymentQuote } from '@/lib/payments/quote';
 import { paymentSummaryLines } from '@/lib/payments/summary';
+import { estimateOperatorFee } from '@/lib/payments/operator-fees';
 import { intlLocales } from '@/i18n/config';
 
 /**
@@ -26,7 +27,12 @@ import { intlLocales } from '@/i18n/config';
  * @property {string} sent
  * @property {string} fee
  * @property {string} rate
+ * @property {string} operatorFee
  * @property {string} operatorFees
+ * @property {string} network
+ * @property {string} networkHint
+ * @property {string} otp
+ * @property {string} otpHint
  * @property {string} submit
  * @property {string} pending
  * @property {string} min
@@ -43,16 +49,35 @@ import { intlLocales } from '@/i18n/config';
  *   currency: import('@/lib/money-format').CurrencyDisplay,
  *   fees: { depositBps: number, withdrawalBps: number, mode: import('@/lib/rules/fees').FeeMode },
  *   limits: import('@/lib/payments/quote').PaymentLimits,
- *   exchange: { account: import('@/lib/payments/summary').RatedDisplay, pay: import('@/lib/payments/summary').RatedDisplay } | null,
+ *   units: Record<string, import('@/lib/payments/summary').RatedDisplay>,
+ *   payCurrency: string,
+ *   networks: import('@/lib/payments/screen').NetworkOption[],
+ *   defaultNetwork: string | null,
  *   idempotencyKey: string,
  *   maxAmount?: bigint,
  *   copy: PaymentFormCopy,
  * }} props
+ *   units : monnaie du compte et monnaie du pays, avec leurs taux du jour
+ *   payCurrency : monnaie du mobile money sans opérateur choisi (celle du pays)
  */
-export function PaymentForm({ kind, locale, currency, fees, limits, exchange, idempotencyKey, maxAmount, copy }) {
+export function PaymentForm({
+  kind,
+  locale,
+  currency,
+  fees,
+  limits,
+  units,
+  payCurrency,
+  networks,
+  defaultNetwork,
+  idempotencyKey,
+  maxAmount,
+  copy,
+}) {
   const action = kind === 'DEPOSIT' ? startDepositAction : startWithdrawalAction;
   const [state, formAction, isPending] = useActionState(action, null);
   const [input, setInput] = useState(state?.values?.amount ?? '');
+  const [networkCode, setNetworkCode] = useState(state?.values?.network || defaultNetwork || '');
   const id = useId();
   const money = (/** @type {bigint} */ amount) => formatMoney(amount, currency, locale);
 
@@ -66,8 +91,14 @@ export function PaymentForm({ kind, locale, currency, fees, limits, exchange, id
     ? (limit.problem === 'min' ? copy.min : copy.max).replace('{amount}', money(limit.bound))
     : null;
 
-  // Compte en dollars payé en monnaie locale : le montant réel au taux du jour (le serveur
-  // refait le calcul à l'envoi avec le taux en vigueur).
+  // L'opérateur choisi fixe la monnaie du mobile money : un compte en dollars en RDC paie en
+  // francs avec Orange Congo, en dollars avec Orange Congo (USD). Montant réel au taux du jour ;
+  // le serveur refait le calcul à l'envoi avec le taux en vigueur.
+  const network = networks.find((option) => option.code === networkCode) ?? null;
+  const account = units[currency.code] ?? { ...currency, rate: 0n };
+  const pay = units[network?.currencyCode ?? payCurrency] ?? account;
+  const payAmount = quote ? payAmountOf(quote.providerAmount, account, pay) : 0n;
+  const operatorFee = quote && network && kind === 'DEPOSIT' ? estimateOperatorFee(network.fees, payAmount, pay) : null;
   const lines = quote
     ? paymentSummaryLines(
         {
@@ -75,16 +106,27 @@ export function PaymentForm({ kind, locale, currency, fees, limits, exchange, id
           fee: quote.fee,
           providerAmount: quote.providerAmount,
           ledgerAmount: quote.ledgerAmount,
-          account: exchange?.account ?? { ...currency, rate: 0n },
-          pay: exchange?.pay ?? null,
-          payAmount: exchange
-            ? payAmountOf(quote.providerAmount, exchange.account, exchange.pay)
-            : quote.providerAmount,
+          account,
+          pay,
+          payAmount,
+          operatorFee,
           locale,
         },
         { ...copy, fee: copy.fee.replace('{rate}', rate) },
       )
     : [];
+  // Montant à composer pour obtenir le code (Orange Côte d'Ivoire : *144*4*6*{amount}#).
+  const otpHint = network?.otpRequired
+    ? [
+        network.otpInstructions.replace(
+          '{amount}',
+          quote ? toDecimalString(payAmount + (operatorFee ?? 0n), pay.decimals) : '…',
+        ),
+        copy.otpHint,
+      ]
+        .filter(Boolean)
+        .join(' ')
+    : '';
 
   const amountId = `${id}-amount`;
   return (
@@ -95,6 +137,26 @@ export function PaymentForm({ kind, locale, currency, fees, limits, exchange, id
         </p>
       ) : null}
       <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
+
+      {networks.length > 0 ? (
+        <FormField inputId={`${id}-network`} label={copy.network} hint={copy.networkHint}>
+          <select
+            id={`${id}-network`}
+            name="network"
+            required
+            value={networkCode}
+            onChange={(event) => setNetworkCode(event.target.value)}
+            aria-describedby={describedBy(`${id}-network`, { hint: copy.networkHint })}
+            className={fieldClasses}
+          >
+            {networks.map((option) => (
+              <option key={option.code} value={option.code}>
+                {option.name}
+              </option>
+            ))}
+          </select>
+        </FormField>
+      ) : null}
 
       <FormField inputId={amountId} label={copy.amount} hint={copy.amountHint} error={limitMessage}>
         <div className="mt-2 flex items-stretch gap-2">
@@ -130,6 +192,24 @@ export function PaymentForm({ kind, locale, currency, fees, limits, exchange, id
           ) : null}
         </div>
       </FormField>
+
+      {network?.otpRequired ? (
+        <FormField inputId={`${id}-otp`} label={copy.otp} hint={otpHint}>
+          <input
+            id={`${id}-otp`}
+            name="otp"
+            type="text"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            pattern="[0-9]{4,8}"
+            minLength={4}
+            maxLength={8}
+            required
+            aria-describedby={describedBy(`${id}-otp`, { hint: otpHint })}
+            className={`${fieldClasses} max-w-48 tracking-[0.3em]`}
+          />
+        </FormField>
+      ) : null}
 
       {kind === 'WITHDRAWAL' ? (
         <FormField inputId={`${id}-pin`} label={copy.pin} hint={copy.pinHint}>

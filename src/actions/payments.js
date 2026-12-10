@@ -28,6 +28,17 @@ import { loadTranslations } from '@/i18n/translations';
 /** @typedef {{ error?: string, values?: Record<string, string> }} PaymentFormState */
 
 const KEY_PATTERN = /^[0-9a-f-]{36}$/;
+const NETWORK_PATTERN = /^[a-z][a-z0-9_]{1,47}$/;
+const OTP_PATTERN = /^[0-9]{4,8}$/;
+// Refus de l'opérateur que le joueur peut corriger (numéro, opérateur) ; les autres viennent de
+// notre côté (clé, adresse IP, solde du marchand) : « service indisponible ».
+const PLAYER_REFUSALS = new Set([
+  'invalid_customer',
+  'invalid_method',
+  'invalid_country',
+  'no_route_available',
+  'currency_country_mismatch',
+]);
 
 /**
  * Message lisible pour un refus du service de paiement.
@@ -46,6 +57,8 @@ function paymentErrorMessage(error, errors, money) {
   if (error.code === 'insufficient_funds') return errors.insufficient;
   if (error.code === 'payouts_unavailable') return errors.payoutsUnavailable;
   if (error.code === 'network_unavailable') return errors.networkUnavailable;
+  if (error.code === 'provider_refused' && error.reason.includes('otp')) return errors.otp;
+  if (error.code === 'provider_refused' && PLAYER_REFUSALS.has(error.reason)) return errors.refused;
   return errors.unavailable;
 }
 
@@ -59,7 +72,11 @@ async function readPaymentForm(formData) {
   const locale = await getLocale();
   const t = (await loadTranslations(locale)).payments;
   const money = (/** @type {bigint} */ amount) => formatMoney(amount, profile.currency, locale);
-  const values = { amount: String(formData.get('amount') ?? '').slice(0, 40) };
+  const values = {
+    amount: String(formData.get('amount') ?? '').slice(0, 40),
+    network: String(formData.get('network') ?? '').slice(0, 48),
+  };
+  const networkCode = NETWORK_PATTERN.test(values.network) ? values.network : null;
   const idempotencyKey = String(formData.get('idempotencyKey') ?? '');
   const provider = getActiveProvider();
   /** @type {string | null} */
@@ -69,7 +86,8 @@ async function readPaymentForm(formData) {
   const amount = parseMoneyInput(values.amount, profile.currency.decimals);
   if (!error && amount === null) error = t.errors.amount;
   if (!error && !(await consumeRateLimit('paymentUser', session.user.id))) error = t.errors.tooManyAttempts;
-  return { session, profile, t, money, values, idempotencyKey, provider, amount, error };
+  if (!error && provider?.needsNetwork && !networkCode) error = t.errors.networkUnavailable;
+  return { session, profile, t, money, values, networkCode, idempotencyKey, provider, amount, error };
 }
 
 /**
@@ -83,6 +101,9 @@ export async function startDepositAction(_previousState, formData) {
   const form = await readPaymentForm(formData);
   if (form.error || !form.provider || form.amount === null)
     return { error: form.error ?? undefined, values: form.values };
+  // Code à usage unique (Orange Côte d'Ivoire, Burkina…) : jamais renvoyé dans le formulaire.
+  const otp = String(formData.get('otp') ?? '').trim();
+  if (otp && !OTP_PATTERN.test(otp)) return { error: form.t.errors.otp, values: form.values };
   let paymentId;
   try {
     ({ id: paymentId } = await createDeposit({
@@ -90,6 +111,8 @@ export async function startDepositAction(_previousState, formData) {
       amount: form.amount,
       idempotencyKey: form.idempotencyKey,
       provider: form.provider,
+      networkCode: form.networkCode,
+      otp: otp || null,
     }));
   } catch (error) {
     const message = paymentErrorMessage(error, form.t.errors, form.money);
@@ -130,6 +153,7 @@ export async function startWithdrawalAction(_previousState, formData) {
       amount: form.amount,
       idempotencyKey: form.idempotencyKey,
       provider: form.provider,
+      networkCode: form.networkCode,
     }));
   } catch (error) {
     // Refus du fournisseur : le retrait est rendu et le joueur prévenu.
@@ -151,7 +175,7 @@ export async function simulateTestPaymentAction(formData) {
   const { session } = await requireProfile();
   const provider = getActiveProvider();
   const secret = process.env.PAYMENTS_TEST_SECRET ?? '';
-  if (!provider?.isTest) return;
+  if (provider?.id !== 'test') return;
   const outcome = formData.get('outcome') === 'failed' ? 'failed' : 'succeeded';
   const payment = await prisma.payment.findFirst({
     where: {
@@ -173,8 +197,8 @@ export async function simulateTestPaymentAction(formData) {
     },
     secret,
   );
-  const { outcome: applied } = await applyProviderEvent(provider.id, provider.parseWebhook({ headers: signed, body }));
-  if (applied === 'applied') deliverSoon();
+  const event = provider.parseWebhook({ headers: signed, body });
+  if (event && (await applyProviderEvent(provider.id, event)).outcome === 'applied') deliverSoon();
   refresh();
 }
 
@@ -190,7 +214,14 @@ export async function refreshPaymentAction(paymentId) {
     where: { id: String(paymentId), userId: session.user.id },
     select: { id: true, status: true },
   });
-  if (provider && payment && ['CREATED', 'PENDING'].includes(payment.status)) {
+  // Quelques questions par minute au fournisseur pour un même paiement (SasPay limite ses
+  // appels) ; la notification signée reste le chemin principal.
+  if (
+    provider &&
+    payment &&
+    ['CREATED', 'PENDING'].includes(payment.status) &&
+    (await consumeRateLimit('paymentCheck', payment.id))
+  ) {
     if ((await refreshPayment(payment.id, { provider })) === 'applied') deliverSoon();
   }
   refresh();

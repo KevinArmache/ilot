@@ -10,6 +10,8 @@ import { getBalances } from '../ledger/balances.js';
 import { checkPaymentLimit, payAmountOf, paymentQuote, storedQuote } from './quote.js';
 import { queueNotification } from '../push/queue.js';
 import { getRatedCurrency } from '../rates/service.js';
+import { fromDecimalString } from '../money-format.js';
+import { ProviderRequestError } from './provider.js';
 
 // Paiements mobile money : machine à états, notifications des fournisseurs, écritures au ledger.
 //
@@ -31,14 +33,15 @@ import { getRatedCurrency } from '../rates/service.js';
 
 export class PaymentError extends Error {
   /**
-   * @param {'no_profile' | 'limit_min' | 'limit_max' | 'insufficient_funds' | 'provider_unavailable' | 'payouts_unavailable' | 'network_unavailable' | 'conflict'} code
-   * @param {{ bound?: bigint }} [details]
+   * @param {'no_profile' | 'limit_min' | 'limit_max' | 'insufficient_funds' | 'provider_unavailable' | 'provider_refused' | 'payouts_unavailable' | 'network_unavailable' | 'conflict'} code
+   * @param {{ bound?: bigint, reason?: string }} [details] reason : code du refus chez le fournisseur
    */
   constructor(code, details = {}) {
     super(`payment refused: ${code}`);
     this.name = 'PaymentError';
     this.code = code;
     this.bound = details.bound;
+    this.reason = details.reason ?? '';
   }
 }
 
@@ -154,17 +157,18 @@ export async function previewPayment(
  * Crée un dépôt et demande l'encaissement au fournisseur. Le joueur valide ensuite sur son
  * téléphone ; le solde ne change qu'à la notification de réussite.
  *
- * @param {{ userId: string, amount: bigint, idempotencyKey: string, provider: PaymentProvider, networkCode?: string | null, now?: Date }} input
+ * @param {{ userId: string, amount: bigint, idempotencyKey: string, provider: PaymentProvider, networkCode?: string | null, otp?: string | null, now?: Date }} input
+ *   otp : code à usage unique obtenu sur le téléphone, pour les opérateurs qui le demandent
  * @param {{ db?: Db }} [options]
  * @returns {Promise<Payment>}
  */
 export async function createDeposit(
-  { userId, amount, idempotencyKey, provider, networkCode = null, now = new Date() },
+  { userId, amount, idempotencyKey, provider, networkCode = null, otp = null, now = new Date() },
   { db = prisma } = {},
 ) {
   const existing = await findByIdempotencyKey(db, userId, idempotencyKey);
   if (existing) return existing;
-  const { profile, quote, pay } = await prepare(db, {
+  const { profile, quote, pay, network } = await prepare(db, {
     userId,
     kind: 'DEPOSIT',
     amount,
@@ -201,7 +205,8 @@ export async function createDeposit(
     }
     throw error;
   }
-  return startWithProvider(db, payment, provider);
+  await rememberNetwork(db, userId, profile.networkCode, network);
+  return startWithProvider(db, payment, provider, { otp });
 }
 
 /**
@@ -221,7 +226,7 @@ export async function createWithdrawal(
   if (existing) return existing;
   const expiryMinutes = await getDepositExpiryMinutes({ at: now, db });
   const payment = await inTransaction(db, async (tx) => {
-    const { profile, quote, pay } = await prepare(tx, {
+    const { profile, quote, pay, network } = await prepare(tx, {
       userId,
       kind: 'WITHDRAWAL',
       amount,
@@ -251,6 +256,7 @@ export async function createWithdrawal(
       if (error instanceof InsufficientFundsError) throw new PaymentError('insufficient_funds');
       throw error;
     }
+    await rememberNetwork(tx, userId, profile.networkCode, network);
     return tx.payment.create({
       data: {
         id,
@@ -276,31 +282,108 @@ export async function createWithdrawal(
 }
 
 /**
- * Demande l'encaissement ou l'envoi au fournisseur. Une erreur à cette étape (avant toute
- * référence chez le fournisseur) fait échouer le paiement ; un retrait récupère alors son montant.
+ * Opérateur choisi, proposé la fois suivante.
+ *
+ * @param {Db} db
+ * @param {string} userId
+ * @param {string | null} current
+ * @param {{ code: string } | null} network
+ */
+async function rememberNetwork(db, userId, current, network) {
+  if (!network || network.code === current) return;
+  await db.playerProfile.update({ where: { userId }, data: { networkCode: network.code }, select: { userId: true } });
+}
+
+/**
+ * Données envoyées au fournisseur : montant réel dans la monnaie du mobile money, opérateur,
+ * nom et e-mail du joueur.
+ *
+ * @param {Db} db
+ * @param {Payment} payment
+ * @param {string | null} otp
+ * @returns {Promise<import('./provider.js').PaymentRequest>}
+ */
+async function providerRequest(db, payment, otp) {
+  const [network, profile, currency] = await Promise.all([
+    payment.network
+      ? db.paymentNetwork.findUnique({
+          where: { code: payment.network },
+          select: { code: true, providerCountry: true },
+        })
+      : null,
+    db.playerProfile.findUniqueOrThrow({
+      where: { userId: payment.userId },
+      select: { legalName: true, user: { select: { email: true } } },
+    }),
+    db.currency.findUniqueOrThrow({ where: { code: payment.payCurrency }, select: { decimals: true } }),
+  ]);
+  return {
+    paymentId: payment.id,
+    amount: payment.payAmount,
+    currency: payment.payCurrency,
+    decimals: currency.decimals,
+    phoneNumber: payment.mobileMoneyNumber,
+    network,
+    customer: { email: profile.user.email, legalName: profile.legalName },
+    ...(otp ? { otp } : {}),
+  };
+}
+
+/**
+ * Ferme un paiement encore « en préparation » (verrou : une notification arrivée entre-temps
+ * l'emporte).
+ *
+ * @param {Tx} tx
+ * @param {string} paymentId
+ * @param {string} reason
+ */
+async function failIfCreated(tx, paymentId, reason) {
+  await tx.$queryRaw`SELECT "id" FROM "payment" WHERE "id" = ${paymentId} FOR UPDATE`;
+  const payment = await tx.payment.findUniqueOrThrow({ where: { id: paymentId } });
+  if (payment.status === 'CREATED') await failPayment(tx, payment, reason);
+}
+
+/**
+ * Demande l'encaissement ou l'envoi au fournisseur, avec l'identifiant du paiement pour clé
+ * d'idempotence. Sans réponse claire (coupure, délai, demande identique en cours), le paiement
+ * reste « en préparation » et la même demande sera refaite (refreshPayment) : jamais d'annulation
+ * à l'aveugle, l'argent a peut-être bougé. Seul un refus clair fait échouer le paiement ; un
+ * retrait récupère alors son montant.
  *
  * @param {Db} db
  * @param {Payment} payment
  * @param {PaymentProvider} provider
+ * @param {{ otp?: string | null, retries?: number }} [options]
  * @returns {Promise<Payment>}
  */
-async function startWithProvider(db, payment, provider) {
-  const request = {
-    paymentId: payment.id,
-    amount: payment.payAmount,
-    currency: payment.payCurrency,
-    phoneNumber: payment.mobileMoneyNumber,
-  };
-  let providerRef;
-  try {
-    ({ providerRef } =
-      payment.kind === 'DEPOSIT' ? await provider.createCollection(request) : await provider.createPayout(request));
-  } catch (error) {
-    console.error(`[payments] ${provider.id} refused ${payment.id}: ${error instanceof Error ? error.message : error}`);
-    await inTransaction(db, (tx) => failPayment(tx, payment, 'provider_error'));
-    throw new PaymentError('provider_unavailable');
+async function startWithProvider(db, payment, provider, { otp = null, retries = 1 } = {}) {
+  const request = await providerRequest(db, payment, otp);
+  /** @type {import('./provider.js').ProviderStart | undefined} */
+  let started;
+  for (let attempt = 0; !started; attempt += 1) {
+    try {
+      started =
+        payment.kind === 'DEPOSIT' ? await provider.createCollection(request) : await provider.createPayout(request);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (error instanceof ProviderRequestError && error.ambiguous) {
+        if (attempt < retries) continue;
+        console.warn(`[payments] ${provider.id} gave no clear answer for ${payment.id}: ${message}`);
+        return payment;
+      }
+      console.error(`[payments] ${provider.id} refused ${payment.id}: ${message}`);
+      const reason = error instanceof ProviderRequestError && error.code ? error.code : 'provider_error';
+      await inTransaction(db, (tx) => failIfCreated(tx, payment.id, reason));
+      throw error instanceof ProviderRequestError
+        ? new PaymentError('provider_refused', { reason })
+        : new PaymentError('provider_unavailable');
+    }
   }
-  return db.payment.update({ where: { id: payment.id }, data: { status: 'PENDING', providerRef } });
+  await db.payment.updateMany({
+    where: { id: payment.id, status: 'CREATED' },
+    data: { status: 'PENDING', providerRef: started.providerRef, checkoutUrl: started.checkoutUrl ?? null },
+  });
+  return db.payment.findUniqueOrThrow({ where: { id: payment.id } });
 }
 
 /**
@@ -429,6 +512,21 @@ export async function applyProviderEvent(providerId, event, { db = prisma } = {}
 }
 
 /**
+ * Montant annoncé par le fournisseur, en plus petites unités de la monnaie payée (SasPay écrit
+ * « 20400.00 »). null : illisible ou plus précis que la monnaie, donc jamais égal.
+ *
+ * @param {Tx} tx
+ * @param {ProviderEvent} event
+ * @param {Payment} payment
+ * @returns {Promise<bigint | null>}
+ */
+async function paidAmount(tx, event, payment) {
+  if (typeof event.amount === 'bigint') return event.amount;
+  const currency = await tx.currency.findUnique({ where: { code: payment.payCurrency }, select: { decimals: true } });
+  return currency ? fromDecimalString(event.amount, currency.decimals) : null;
+}
+
+/**
  * @param {Tx} tx
  * @param {Payment} payment
  * @param {ProviderEvent} event
@@ -444,7 +542,8 @@ async function transition(tx, payment, event) {
 
   if (event.status === 'succeeded') {
     // Le fournisseur parle dans la monnaie du mobile money : le montant réellement payé ou envoyé.
-    if (event.amount !== payment.payAmount || event.currency !== payment.payCurrency) return flag();
+    if ((await paidAmount(tx, event, payment)) !== payment.payAmount || event.currency !== payment.payCurrency)
+      return flag();
     if (payment.status === 'SUCCEEDED') return 'ignored';
     // Confirmation tardive d'un dépôt expiré chez nous : l'argent a bien été payé, on crédite.
     if (payment.status === 'PENDING' || (payment.status === 'EXPIRED' && payment.kind === 'DEPOSIT')) {
@@ -474,11 +573,29 @@ async function transition(tx, payment, event) {
  * @returns {Promise<'applied' | 'expired' | 'review' | 'unchanged'>}
  */
 export async function refreshPayment(paymentId, { provider, db = prisma, now = new Date() }) {
-  const payment = await db.payment.findUnique({ where: { id: paymentId } });
+  let payment = await db.payment.findUnique({ where: { id: paymentId } });
   if (!payment || payment.provider !== provider.id) return 'unchanged';
 
+  // Demande restée sans réponse claire : refaite à l'identique (même clé d'idempotence). Un
+  // dépôt seulement avant son expiration ; un retrait toujours, son montant est déjà de côté.
+  // Un code à usage unique n'est jamais gardé : ces dépôts attendent la notification.
+  if (payment.status === 'CREATED' && !payment.providerRef) {
+    const network = payment.network
+      ? await db.paymentNetwork.findUnique({ where: { code: payment.network }, select: { otpRequired: true } })
+      : null;
+    const resumable = payment.kind === 'WITHDRAWAL' || (payment.expiresAt > now && !(network?.otpRequired ?? false));
+    if (resumable) {
+      try {
+        payment = await startWithProvider(db, payment, provider, { retries: 0 });
+      } catch (error) {
+        if (!(error instanceof PaymentError)) throw error;
+        return 'applied';
+      }
+    }
+  }
+
   if (payment.status === 'PENDING' && payment.providerRef) {
-    const status = await provider.getStatus(payment.providerRef);
+    const status = await provider.getStatus({ providerRef: payment.providerRef, kind: payment.kind });
     if (status && status.status !== 'pending') {
       const { outcome } = await applyProviderEvent(
         provider.id,
@@ -488,7 +605,7 @@ export async function refreshPayment(paymentId, { provider, db = prisma, now = n
           status: status.status,
           amount: status.amount,
           currency: status.currency,
-          payload: { source: 'getStatus', status: status.status, amount: status.amount.toString() },
+          payload: { source: 'getStatus', status: status.status, amount: String(status.amount) },
         },
         { db },
       );

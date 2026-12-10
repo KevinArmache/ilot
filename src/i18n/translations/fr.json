@@ -437,7 +437,16 @@
       "sent": "Envoyé sur ton mobile money",
       "fee": "Frais Îlot ({rate})",
       "rate": "Taux du jour",
-      "operatorFees": "Les frais de ton opérateur mobile money peuvent s’y ajouter : il les affiche avant ta validation."
+      "operatorFees": "Les frais de ton opérateur mobile money peuvent s’y ajouter : il les affiche avant ta validation.",
+      "operatorFee": "Frais de l’opérateur, en plus (estimation)"
+    },
+    "network": {
+      "label": "Opérateur mobile money",
+      "hint": "Celui de ton numéro. Il est proposé de nouveau la prochaine fois."
+    },
+    "otp": {
+      "label": "Code de paiement",
+      "hint": "Saisis ici le code reçu."
     },
     "status": {
       "metaTitle": "Suivi du paiement",
@@ -464,7 +473,9 @@
       "number": "Numéro",
       "date": "Date",
       "simulateSuccess": "Simuler : paiement validé",
-      "simulateFailure": "Simuler : paiement refusé"
+      "simulateFailure": "Simuler : paiement refusé",
+      "checkout": "Valider chez l’opérateur",
+      "checkoutLead": "Ton opérateur te demande de valider le paiement sur sa page."
     },
     "errors": {
       "closed": "Les dépôts et les retraits ne sont pas encore ouverts.",
@@ -481,7 +492,9 @@
         "wrong": "Code PIN incorrect. Encore {count} essai(s) avant le blocage.",
         "locked": "Trop de codes faux : les retraits sont bloqués pendant 15 minutes.",
         "missing": "Aucun code PIN enregistré sur ce compte. Contacte l’assistance."
-      }
+      },
+      "otp": "Le code de paiement manque ou n’est plus valable. Demande-en un nouveau sur ton téléphone, puis réessaie.",
+      "refused": "L’opérateur a refusé la demande. Vérifie ton numéro mobile money ou choisis un autre opérateur."
     }
   },
   "vault": {

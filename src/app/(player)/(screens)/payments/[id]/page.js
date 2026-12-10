@@ -81,7 +81,19 @@ export default async function PaymentPage({ params }) {
       >
         {statusText}
       </p>
-      {waiting && deposit ? (
+      {waiting && deposit && payment.checkoutUrl ? (
+        <div className="mt-4">
+          <p className="text-sm leading-relaxed text-mist">{t.status.checkoutLead}</p>
+          <a
+            href={payment.checkoutUrl}
+            rel="noopener noreferrer"
+            referrerPolicy="no-referrer"
+            className={buttonClasses({ size: 'lg', className: 'mt-4 w-full' })}
+          >
+            {t.status.checkout}
+          </a>
+        </div>
+      ) : waiting && deposit ? (
         <p className="mt-4 text-sm leading-relaxed text-mist">
           {t.status.confirmOnPhone.replace('{number}', payment.mobileMoneyNumber)}
         </p>
@@ -111,7 +123,7 @@ export default async function PaymentPage({ params }) {
         </div>
       </dl>
 
-      {provider?.isTest && payment.provider === provider.id && payment.status === 'PENDING' ? (
+      {provider?.id === 'test' && payment.provider === 'test' && payment.status === 'PENDING' ? (
         <form action={simulateTestPaymentAction} className="mt-6 grid gap-3 sm:grid-cols-2">
           <input type="hidden" name="paymentId" value={payment.id} />
           <button type="submit" name="outcome" value="succeeded" className={buttonClasses({ className: 'w-full' })}>

@@ -20,6 +20,24 @@ export function toDecimalString(amount, decimals) {
 }
 
 /**
+ * Lecture stricte d'un montant décimal écrit par une machine (« 2500.00 », 12.5) : l'inverse de
+ * toDecimalString. Les chiffres au-delà des décimales de la monnaie doivent être des zéros.
+ *
+ * @param {unknown} value texte ou nombre
+ * @param {number} decimals
+ * @returns {bigint | null} null : illisible, négatif ou plus précis que la monnaie
+ */
+export function fromDecimalString(value, decimals) {
+  const text = typeof value === 'number' && Number.isFinite(value) ? String(value) : value;
+  if (typeof text !== 'string') return null;
+  const match = /^(\d{1,18})(?:\.(\d{1,12}))?$/.exec(text.trim());
+  if (!match) return null;
+  const fraction = (match[2] ?? '').padEnd(decimals, '0');
+  if (/[^0]/.test(fraction.slice(decimals))) return null;
+  return BigInt(match[1] + fraction.slice(0, decimals));
+}
+
+/**
  * « 10 000 FC », « 3 000 FCFA », « 5,00 $ » en français ; « $5.00 » en anglais.
  *
  * @param {bigint} amount

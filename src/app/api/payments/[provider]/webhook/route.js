@@ -33,6 +33,9 @@ export async function POST(request, { params }) {
     return Response.json({ error: 'invalid payload' }, { status: 400 });
   }
 
+  // Notification valable qui ne concerne aucun paiement (essai depuis le tableau de bord…).
+  if (!event) return Response.json({ received: true, outcome: 'ignored' });
+
   const { outcome } = await applyProviderEvent(provider.id, event);
   if (outcome === 'applied') deliverSoon();
   return Response.json({ received: true, outcome });

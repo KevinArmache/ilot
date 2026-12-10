@@ -77,6 +77,27 @@ describe('paymentSummaryLines', () => {
     ]);
   });
 
+  it('frais estimés de l’opérateur, dans la monnaie payée', () => {
+    const result = paymentSummaryLines(
+      {
+        kind: 'DEPOSIT',
+        fee: 20n,
+        providerAmount: 1_020n,
+        ledgerAmount: 1_000n,
+        account: USD,
+        pay: CDF,
+        payAmount: 20_400n,
+        operatorFee: 959n,
+        locale: 'fr',
+      },
+      { ...copy, operatorFee: 'Frais de l’opérateur' },
+    );
+    expect(result.map(({ label, value }) => [label, normalize(value)]).slice(0, 2)).toEqual([
+      ['Tu paies', '20 400 FC'],
+      ['Frais de l’opérateur', '≈ 959 FC'],
+    ]);
+  });
+
   it('une monnaie payée identique à celle du compte ne montre pas de taux', () => {
     const result = lines({
       kind: 'DEPOSIT',

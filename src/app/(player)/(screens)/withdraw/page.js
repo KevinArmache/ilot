@@ -15,7 +15,7 @@ export async function generateMetadata() {
 }
 
 export default async function WithdrawPage() {
-  const screen = await loadPaymentScreen();
+  const screen = await loadPaymentScreen('WITHDRAWAL');
   const locale = await getLocale();
   const t = (await loadTranslations(locale)).payments;
   if (!screen.provider || !screen.fees || !screen.limits) {
@@ -44,7 +44,10 @@ export default async function WithdrawPage() {
         currency={currency}
         fees={screen.fees}
         limits={screen.limits}
-        exchange={screen.exchange}
+        units={screen.units}
+        payCurrency={screen.profile.country.currencyCode}
+        networks={screen.networks}
+        defaultNetwork={screen.defaultNetwork}
         idempotencyKey={screen.idempotencyKey}
         maxAmount={most < screen.limits.maxWithdrawal ? most : screen.limits.maxWithdrawal}
         copy={paymentFormCopy(t, 'withdraw')}

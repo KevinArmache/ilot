@@ -20,6 +20,7 @@ export const getPlayerProfile = cache(async (/** @type {string} */ userId) =>
       locale: true,
       legalName: true,
       mobileMoneyNumber: true,
+      networkCode: true,
       kycLevel: true,
       cityId: true,
       pseudonym: true,

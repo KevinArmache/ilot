@@ -11,7 +11,7 @@ export async function generateMetadata() {
 }
 
 export default async function DepositPage() {
-  const screen = await loadPaymentScreen();
+  const screen = await loadPaymentScreen('DEPOSIT');
   const locale = await getLocale();
   const t = (await loadTranslations(locale)).payments;
   if (!screen.provider || !screen.fees || !screen.limits) {
@@ -30,7 +30,10 @@ export default async function DepositPage() {
         currency={screen.profile.currency}
         fees={screen.fees}
         limits={screen.limits}
-        exchange={screen.exchange}
+        units={screen.units}
+        payCurrency={screen.profile.country.currencyCode}
+        networks={screen.networks}
+        defaultNetwork={screen.defaultNetwork}
         idempotencyKey={screen.idempotencyKey}
         copy={paymentFormCopy(t, 'deposit')}
       />
