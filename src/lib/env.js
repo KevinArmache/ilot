@@ -42,6 +42,14 @@ export const serverEnvSchema = z.object({
   // avec sa documentation et ses clés (point ouvert n° 1). Vide : paiements fermés.
   PAYMENT_PROVIDER: optional(z.enum(['test'])),
   PAYMENTS_TEST_SECRET: optional(z.string().min(32, 'PAYMENTS_TEST_SECRET doit contenir au moins 32 caractères')),
+  // SasPay (https://docs.saspay.me) : clé secrète du tableau de bord (sk_live_… ou sk_test_…)
+  // et API visée. Sert aux taux de change chaque jour, puis aux paiements.
+  SASPAY_ENV: optional(z.enum(['live', 'sandbox'])),
+  SASPAY_API_KEY: optional(
+    z
+      .string()
+      .regex(/^sk_(live|test)_[A-Za-z0-9_-]{16,128}$/, 'SASPAY_API_KEY : clé secrète SasPay (sk_live_… ou sk_test_…)'),
+  ),
   // Secret envoyé par Vercel Cron à /api/cron/* (en-tête Authorization: Bearer).
   CRON_SECRET: optional(z.string().min(32, 'CRON_SECRET doit contenir au moins 32 caractères')),
   // Notifications push (Web Push) : paire de clés VAPID (`web-push generate-vapid-keys`).

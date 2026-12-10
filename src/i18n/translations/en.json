@@ -119,7 +119,8 @@
         "label": "Panel sections",
         "dashboard": "Dashboard",
         "countries": "Countries",
-        "payments": "Payments"
+        "payments": "Payments",
+        "rates": "Exchange rates"
       },
       "countries": {
         "metaTitle": "Countries",
@@ -130,7 +131,10 @@
         "open": "Open",
         "closed": "Closed",
         "openAction": "Open",
-        "closeAction": "Close"
+        "closeAction": "Close",
+        "networks": "Operators",
+        "noNetwork": "No deposit operator at SasPay: this country cannot open.",
+        "openRefused": "Opening refused: this country has no active deposit operator."
       },
       "payments": {
         "metaTitle": "Payments",
@@ -153,6 +157,38 @@
           "status": "Status",
           "reference": "Reference"
         }
+      },
+      "rates": {
+        "metaTitle": "Exchange rates",
+        "title": "Exchange rates",
+        "lead": "Îlot amounts are set in dollars (minimum deposit $1, milestones $5 and $50, shop prices), then converted every night at the SasPay rate. A move of more than 15% in one day is refused: check the rate, then enter it by hand if needed. Every change is written to the audit log.",
+        "lastRefresh": "Last refresh",
+        "never": "Never run",
+        "ok": "Rates up to date",
+        "alert": "To check",
+        "manual": "Rate entered by hand",
+        "fetchFailed": "SasPay did not answer ({code}).",
+        "rejected": "Refused, move above 15%: {list}.",
+        "missing": "Missing at SasPay: {list}.",
+        "openWithoutNetwork": "Open countries without a deposit operator: {list}.",
+        "updated": "{count} rates updated.",
+        "refreshAction": "Refresh now",
+        "noKey": "SasPay key missing: add SASPAY_API_KEY to the environment variables to refresh rates.",
+        "tableLabel": "Current rate per currency",
+        "columns": {
+          "currency": "Currency",
+          "rate": "$1 is worth",
+          "source": "Source",
+          "observed": "Rate date",
+          "milestones": "Milestones ($5 / $50)",
+          "manual": "Manual entry"
+        },
+        "sources": {
+          "saspay": "SasPay",
+          "manual": "Manual"
+        },
+        "manualLabel": "New rate: {code} units for $1",
+        "manualAction": "Save"
       }
     }
   },

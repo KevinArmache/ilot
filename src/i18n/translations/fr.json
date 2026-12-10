@@ -119,7 +119,8 @@
         "label": "Rubriques du panel",
         "dashboard": "Tableau de bord",
         "countries": "Pays",
-        "payments": "Paiements"
+        "payments": "Paiements",
+        "rates": "Taux de change"
       },
       "countries": {
         "metaTitle": "Pays",
@@ -130,7 +131,10 @@
         "open": "Ouvert",
         "closed": "Fermé",
         "openAction": "Ouvrir",
-        "closeAction": "Fermer"
+        "closeAction": "Fermer",
+        "networks": "Opérateurs",
+        "noNetwork": "Aucun opérateur de dépôt chez SasPay : le pays ne peut pas ouvrir.",
+        "openRefused": "Ouverture refusée : ce pays n’a aucun opérateur de dépôt actif."
       },
       "payments": {
         "metaTitle": "Paiements",
@@ -153,6 +157,38 @@
           "status": "Statut",
           "reference": "Référence"
         }
+      },
+      "rates": {
+        "metaTitle": "Taux de change",
+        "title": "Taux de change",
+        "lead": "Les montants d’Îlot sont fixés en dollars (dépôt minimum 1 $, paliers 5 $ et 50 $, prix de la boutique), puis convertis chaque nuit au taux SasPay. Un écart de plus de 15 % en un jour est refusé : vérifiez le taux, puis saisissez-le à la main si besoin. Chaque changement est inscrit au journal d’audit.",
+        "lastRefresh": "Dernière relecture",
+        "never": "Jamais lancée",
+        "ok": "Taux à jour",
+        "alert": "À vérifier",
+        "manual": "Taux saisi à la main",
+        "fetchFailed": "SasPay n’a pas répondu ({code}).",
+        "rejected": "Refusés, écart de plus de 15 % : {list}.",
+        "missing": "Absents chez SasPay : {list}.",
+        "openWithoutNetwork": "Pays ouverts sans opérateur de dépôt : {list}.",
+        "updated": "{count} taux mis à jour.",
+        "refreshAction": "Relire maintenant",
+        "noKey": "Clé SasPay absente : ajoutez SASPAY_API_KEY aux variables d’environnement pour relire les taux.",
+        "tableLabel": "Taux en vigueur par monnaie",
+        "columns": {
+          "currency": "Monnaie",
+          "rate": "1 $ vaut",
+          "source": "Source",
+          "observed": "Date du taux",
+          "milestones": "Paliers (5 $ / 50 $)",
+          "manual": "Saisie manuelle"
+        },
+        "sources": {
+          "saspay": "SasPay",
+          "manual": "Manuel"
+        },
+        "manualLabel": "Nouveau taux : unités de {code} pour 1 $",
+        "manualAction": "Enregistrer"
       }
     }
   },

@@ -43,6 +43,7 @@ export default async function PanelLayout({ children }) {
               { href: '/admin', label: t.admin.panel.nav.dashboard },
               { href: '/admin/payments', label: t.admin.panel.nav.payments },
               { href: '/admin/countries', label: t.admin.panel.nav.countries },
+              { href: '/admin/rates', label: t.admin.panel.nav.rates },
             ]}
           />
           <Suspense fallback={<p className="text-xs text-mist">…</p>}>

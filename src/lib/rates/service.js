@@ -7,7 +7,9 @@ import { prisma } from '../prisma.js';
 
 /** @typedef {import('@prisma/client').Prisma.TransactionClient} Tx */
 /** @typedef {import('@prisma/client').PrismaClient | Tx} Db */
-/** @typedef {{ code: string, symbol: string, decimals: number, rate: bigint, observedAt: Date }} RatedCurrency */
+/**
+ * @typedef {{ code: string, symbol: string, decimals: number, rate: bigint, observedAt: Date, source: string }} RatedCurrency
+ */
 
 /**
  * Toutes les monnaies avec leur taux en vigueur.
@@ -21,7 +23,7 @@ export async function getRatedCurrencies({ db = prisma } = {}) {
       code: true,
       symbol: true,
       decimals: true,
-      rates: { orderBy: { id: 'desc' }, take: 1, select: { unitsPerUsd: true, observedAt: true } },
+      rates: { orderBy: { id: 'desc' }, take: 1, select: { unitsPerUsd: true, observedAt: true, source: true } },
     },
     orderBy: { code: 'asc' },
   });
@@ -36,6 +38,7 @@ export async function getRatedCurrencies({ db = prisma } = {}) {
       decimals: currency.decimals,
       rate: latest.unitsPerUsd,
       observedAt: latest.observedAt,
+      source: latest.source,
     });
   }
   return rated;
@@ -55,7 +58,7 @@ export async function getRatedCurrency(code, { db = prisma } = {}) {
       code: true,
       symbol: true,
       decimals: true,
-      rates: { orderBy: { id: 'desc' }, take: 1, select: { unitsPerUsd: true, observedAt: true } },
+      rates: { orderBy: { id: 'desc' }, take: 1, select: { unitsPerUsd: true, observedAt: true, source: true } },
     },
   });
   const [latest] = currency.rates;
@@ -66,5 +69,6 @@ export async function getRatedCurrency(code, { db = prisma } = {}) {
     decimals: currency.decimals,
     rate: latest.unitsPerUsd,
     observedAt: latest.observedAt,
+    source: latest.source,
   };
 }

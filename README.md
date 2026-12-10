@@ -63,6 +63,7 @@ Tout le monde se connecte par **e-mail et mot de passe** (une seule instance Bet
 | `EMAIL_FROM`                                           | expéditeur des e-mails, autorisé par ce serveur SMTP                    |
 | `PAYMENT_PROVIDER`                                     | prestataire de paiement actif (`test` pour l'instant)                   |
 | `PAYMENTS_TEST_SECRET`                                 | signature des événements du prestataire de test (32 caractères minimum) |
+| `SASPAY_API_KEY`, `SASPAY_ENV`                         | clé secrète SasPay et API visée (`live` par défaut, ou `sandbox`)       |
 | `CRON_SECRET`                                          | jeton des tâches planifiées Vercel Cron (32 caractères minimum)         |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`                | clés Web Push (`npx web-push generate-vapid-keys`)                      |
 | `VAPID_SUBJECT`                                        | contact donné aux services push (`mailto:` ou `https://`)               |
@@ -137,6 +138,25 @@ Règles qui en découlent :
   résultat va au journal d'audit et sur le tableau de bord du panel.
 - **Plafonds** : réglage `payments.limits` par monnaie (valeurs provisoires en attendant les
   niveaux de vérification d'identité).
+
+## Monnaies et taux de change
+
+- **Montants en dollars** : le réglage `amounts.usd` fixe en cents de dollar les paliers de l'île
+  (5 $ et 50 $), les plafonds de paiement et le minimum de la série ; `shopItem.unlockAtUsd` et
+  `shopItem.priceUsd` font de même pour la boutique. Chaque monnaie en reçoit l'équivalent au taux
+  du jour, arrondi à 3 chiffres significatifs (11 300 FC, pas 11 342 FC) : `src/lib/rates/derived.js`.
+- **Taux** : table `exchangeRate` (ajout seul), unités de la monnaie pour 1 $ en millionièmes. Vercel
+  Cron appelle `/api/cron/rates` chaque nuit à 1 h 40 UTC : lecture de `GET /exchange-rates/` et
+  `GET /pricing/my-rates/` chez SasPay, puis, dans une transaction, nouveaux taux, paliers et prix de
+  la boutique recalculés, opérateurs et frais mis à jour. Un écart de plus de 15 % en un jour est
+  refusé et signalé dans `/admin/rates`, où l'on peut relire tout de suite ou saisir un taux à la main.
+- **L'île ne rétrécit jamais** : `island.smallCount` et `island.bigCount` ne font que monter
+  (trigger), même quand une monnaie baisse et que ses paliers montent.
+- **Opérateurs** : table `paymentNetwork` (réseaux mobile money du compte marchand SasPay). La base
+  refuse d'ouvrir un pays sans opérateur de dépôt actif ; le Nigeria n'a pour l'instant que des
+  virements bancaires, non proposés.
+- **Tests** : les bases de test fixent des taux ronds (2 000 FC et 600 FCFA pour 1 $,
+  `src/test/test-rates.js`) pour que les montants des tests ne suivent pas le marché.
 
 ## Coffre-fort
 
