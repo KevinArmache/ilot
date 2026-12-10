@@ -281,7 +281,8 @@ describe('dépôts', () => {
     await withPlayer(async (tx, userId) => {
       const attempt = (/** @type {bigint} */ amount) =>
         createDeposit({ userId, amount, idempotencyKey: randomUUID(), provider }, { db: tx });
-      await expect(attempt(999n)).rejects.toMatchObject({ code: 'limit_min', bound: 1_000n });
+      // 1 $ et 500 $ au taux de test (2 000 FC pour 1 $).
+      await expect(attempt(1_999n)).rejects.toMatchObject({ code: 'limit_min', bound: 2_000n });
       await expect(attempt(1_000_001n)).rejects.toMatchObject({ code: 'limit_max', bound: 1_000_000n });
       expect(await tx.payment.count({ where: { userId } })).toBe(0);
     });

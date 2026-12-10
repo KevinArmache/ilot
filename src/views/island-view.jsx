@@ -13,7 +13,7 @@ import { Button, buttonClasses } from '@/components/ui/button';
  *   locale: import('@/i18n/config').Locale,
  *   t: import('@/i18n/translations').Translations,
  *   greeting: string,
- *   balances: { total: string, available: string, locked: string },
+ *   balances: { total: string, equivalent: string | null, available: string, locked: string },
  *   record: string,
  *   nextMilestone: string,
  *   house: { name: string, extraFloors: string | null },
@@ -111,6 +111,9 @@ export function IslandView({
               {island.balanceTitle}
             </h2>
             <p className="text-3xl font-extrabold tracking-tight text-ink tabular-nums">{balances.total}</p>
+            {balances.equivalent ? (
+              <p className="text-xs font-medium text-mist tabular-nums">{balances.equivalent}</p>
+            ) : null}
             <p className="text-xs text-mist">
               {island.record} <span className="font-semibold text-ink tabular-nums">{record}</span>
             </p>

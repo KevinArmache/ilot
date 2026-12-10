@@ -4,14 +4,13 @@ import { createIsland } from './terrain.js';
 
 describe('éléments gratuits', () => {
   it('un élément par petit palier du record, moins ceux déjà posés', () => {
-    expect(itemsToPlace(0n, 10_000n, 0)).toBe(0);
-    expect(itemsToPlace(9_999n, 10_000n, 0)).toBe(0);
-    expect(itemsToPlace(10_000n, 10_000n, 0)).toBe(1);
-    expect(itemsToPlace(125_000n, 10_000n, 4)).toBe(8);
-    expect(itemsToPlace(30_000n, 10_000n, 3)).toBe(0);
+    expect(itemsToPlace(0, 0)).toBe(0);
+    expect(itemsToPlace(1, 0)).toBe(1);
+    expect(itemsToPlace(12, 4)).toBe(8);
+    expect(itemsToPlace(3, 3)).toBe(0);
     // Plus d'éléments posés que gagnés (palier relevé dans le panel) : rien à poser.
-    expect(itemsToPlace(30_000n, 10_000n, 5)).toBe(0);
-    expect(itemsToPlace(10n ** 18n, 1n, 0)).toBe(1_000_000);
+    expect(itemsToPlace(3, 5)).toBe(0);
+    expect(itemsToPlace(2_000_000_000, 0)).toBe(1_000_000);
   });
 
   it('une case libre du plateau seulement', () => {

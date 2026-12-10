@@ -76,10 +76,13 @@ ALTER TABLE "paymentNetwork" ADD CONSTRAINT "paymentNetwork_currencyCode_fkey" F
 -- AddForeignKey
 ALTER TABLE "playerProfile" ADD CONSTRAINT "playerProfile_networkCode_fkey" FOREIGN KEY ("networkCode") REFERENCES "paymentNetwork"("code") ON DELETE RESTRICT ON UPDATE RESTRICT;
 
--- Paiements déjà là : payés dans la monnaie du compte, sans conversion (taux 1 $ = 1 $ par
--- convention : seul compte le fait que les deux taux soient égaux).
-UPDATE "payment" SET "payCurrency" = "currency", "payAmount" = "providerAmount",
-    "accountRate" = 1000000, "payRate" = 1000000;
+-- Paiements déjà là : payés dans la monnaie du compte, sans conversion, au taux de départ de
+-- leur monnaie (celui de SasPay le 2026-12-10, inséré plus bas dans exchangeRate).
+UPDATE "payment" p SET "payCurrency" = p."currency", "payAmount" = p."providerAmount",
+    "accountRate" = r."rate", "payRate" = r."rate"
+FROM (VALUES ('CDF', 2268345242), ('XOF', 568080098), ('XAF', 568070096), ('USD', 1000000))
+    AS r("code", "rate")
+WHERE r."code" = p."currency";
 ALTER TABLE "payment" ALTER COLUMN "payCurrency" SET NOT NULL,
     ALTER COLUMN "payAmount" SET NOT NULL,
     ALTER COLUMN "accountRate" SET NOT NULL,
@@ -291,6 +294,75 @@ BEGIN
     SELECT count(*) INTO placed FROM "placedItem" WHERE "userId" = NEW."userId" AND "source" = 'MILESTONE';
     IF earned IS NULL OR placed + 1 > earned THEN
         RAISE EXCEPTION 'placedItem: no milestone item left to place' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END $$;
+
+-- Achats : un objet se débloque quand le record atteint son seuil du jour, ou quand les petits
+-- paliers déjà gagnés valent son seuil en dollars. Un objet débloqué ne se reverrouille donc pas
+-- quand la monnaie baisse et que son seuil monte.
+CREATE OR REPLACE FUNCTION "ilot_purchase_insert_guard"() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+    item "shopItem"%ROWTYPE;
+    listed "shopItemPrice"%ROWTYPE;
+    island_record bigint;
+    island_small integer;
+    island_currency char(3);
+    player_country char(2);
+    small_usd bigint;
+    bought bigint;
+BEGIN
+    SELECT * INTO item FROM "shopItem" WHERE "id" = NEW."shopItemId";
+    IF NEW."kind" <> item."kind" OR NEW."placement" <> item."placement" THEN
+        RAISE EXCEPTION 'purchase: kind or placement differs from the shop item' USING ERRCODE = 'check_violation';
+    END IF;
+    IF item."availableFrom" > "ilot_utc_now"()
+        OR (item."retiredAt" IS NOT NULL AND item."retiredAt" <= "ilot_utc_now"()) THEN
+        RAISE EXCEPTION 'purchase: item is not on sale' USING ERRCODE = 'check_violation';
+    END IF;
+
+    SELECT "record", "smallCount", "currencyCode" INTO island_record, island_small, island_currency
+    FROM "island" WHERE "userId" = NEW."userId" FOR UPDATE;
+    IF island_record IS NULL OR island_currency <> NEW."currencyCode" THEN
+        RAISE EXCEPTION 'purchase: no island in this currency' USING ERRCODE = 'check_violation';
+    END IF;
+    SELECT "countryCode" INTO player_country FROM "playerProfile" WHERE "userId" = NEW."userId";
+    IF cardinality(item."countries") > 0 AND NOT (player_country = ANY (item."countries")) THEN
+        RAISE EXCEPTION 'purchase: item is not sold in this country' USING ERRCODE = 'check_violation';
+    END IF;
+
+    SELECT * INTO listed FROM "shopItemPrice"
+    WHERE "shopItemId" = NEW."shopItemId" AND "currencyCode" = NEW."currencyCode";
+    IF NOT FOUND OR listed."price" <> NEW."price" THEN
+        RAISE EXCEPTION 'purchase: price differs from the listed price' USING ERRCODE = 'check_violation';
+    END IF;
+    SELECT ("value"->>'smallMilestone')::bigint INTO small_usd FROM "setting"
+    WHERE "key" = 'amounts.usd' AND "validFrom" <= "ilot_utc_now"()
+    ORDER BY "validFrom" DESC, "id" DESC LIMIT 1;
+    IF island_record < listed."unlockAt"
+        AND (small_usd IS NULL OR island_small::bigint * small_usd < item."unlockAtUsd") THEN
+        RAISE EXCEPTION 'purchase: item is still locked (record % < %)', island_record, listed."unlockAt"
+            USING ERRCODE = 'check_violation';
+    END IF;
+
+    IF item."maxPerPlayer" IS NOT NULL THEN
+        SELECT count(*) INTO bought FROM "purchase"
+        WHERE "userId" = NEW."userId" AND "shopItemId" = NEW."shopItemId";
+        IF bought + 1 > item."maxPerPlayer" THEN
+            RAISE EXCEPTION 'purchase: limit per player reached' USING ERRCODE = 'check_violation';
+        END IF;
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1
+        FROM "ledgerJournal" j
+        JOIN "ledgerEntry" e ON e."journalId" = j."id"
+        JOIN "ledgerAccount" a ON a."id" = e."accountId"
+        WHERE j."id" = NEW."journalId" AND j."kind" = 'PURCHASE'
+            AND a."kind" = 'USER_AVAILABLE' AND a."userId" = NEW."userId"
+            AND a."currency" = NEW."currencyCode" AND e."amount" = -NEW."price"
+    ) THEN
+        RAISE EXCEPTION 'purchase: the ledger entry for this price is missing' USING ERRCODE = 'check_violation';
     END IF;
     RETURN NEW;
 END $$;

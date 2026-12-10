@@ -12,6 +12,7 @@ import { canAfford, isUnlocked, remainingToUnlock } from '../rules/shop.js';
  * @property {'CELL' | 'ROAMING'} placement
  * @property {number | null} maxPerPlayer
  * @property {bigint} unlockAt
+ * @property {bigint} unlockAtUsd seuil de référence, en cents de dollar
  * @property {bigint} price
  *
  * @typedef {ShopRow & {
@@ -41,20 +42,22 @@ export function localized(text, locale) {
 }
 
 /**
- * @param {{ items: ShopRow[], record: bigint, available: bigint, owned: Map<string, number> }} input
+ * @param {{ items: ShopRow[], record: bigint, earnedUsd?: bigint, available: bigint, owned: Map<string, number> }} input
+ *   earnedUsd : petits paliers gagnés, en cents de dollar
  * @returns {ShopEntry[]}
  */
-export function shopEntries({ items, record, available, owned }) {
+export function shopEntries({ items, record, earnedUsd = 0n, available, owned }) {
   return items.map((item) => {
     const count = owned.get(item.id) ?? 0;
-    const unlocked = isUnlocked(record, item.unlockAt);
+    const earned = { earnedUsd, unlockAtUsd: item.unlockAtUsd };
+    const unlocked = isUnlocked(record, item.unlockAt, earned);
     return {
       ...item,
       owned: count,
       unlocked,
       full: item.maxPerPlayer !== null && count >= item.maxPerPlayer,
       affordable: canAfford(available, item.price),
-      missing: remainingToUnlock(record, item.unlockAt),
+      missing: remainingToUnlock(record, item.unlockAt, earned),
       // Progression vers le seuil, au millième (affichage seulement).
       progress: unlocked ? 1 : Number((record * 1000n) / item.unlockAt) / 1000,
     };

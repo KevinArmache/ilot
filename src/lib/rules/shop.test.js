@@ -23,6 +23,15 @@ describe('déblocage des objets par le record', () => {
   it('« Dès 100 000 FC » : un record de 60 000 FC voit le chien verrouillé, à 40 000 FC près', () => {
     expect(remainingToUnlock(60_000n, 100_000n)).toBe(40_000n);
   });
+
+  it('reste débloqué quand la monnaie baisse, grâce aux paliers déjà gagnés', () => {
+    // Manguier à 25 $ : seuil passé de 50 000 à 60 000 FC, record 50 000 FC, 5 petits paliers de 5 $.
+    const earned = { earnedUsd: 5n * 500n, unlockAtUsd: 2_500n };
+    expect(isUnlocked(50_000n, 60_000n)).toBe(false);
+    expect(isUnlocked(50_000n, 60_000n, earned)).toBe(true);
+    expect(remainingToUnlock(50_000n, 60_000n, earned)).toBe(0n);
+    expect(isUnlocked(40_000n, 60_000n, { earnedUsd: 4n * 500n, unlockAtUsd: 2_500n })).toBe(false);
+  });
 });
 
 describe('achat', () => {

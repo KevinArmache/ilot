@@ -1,4 +1,3 @@
-import { milestoneCount } from '../rules/milestones.js';
 import { isBuildable } from './terrain.js';
 
 // Éléments gratuits des petits paliers et règles de placement (module pur, section 3.1).
@@ -22,19 +21,18 @@ export const ITEM_KINDS = DEFAULT_FREE_ITEMS;
 /** @typedef {(typeof ITEM_KINDS)[number]} ItemKind */
 
 /**
- * Éléments gagnés pas encore posés : floor(record / petit palier) − éléments gratuits posés.
+ * Éléments gagnés pas encore posés : petits paliers gagnés (island.smallCount) − éléments
+ * gratuits posés.
  *
- * @param {bigint} record
- * @param {bigint} smallMilestone
+ * @param {number} earned petits paliers gagnés
  * @param {number} placed éléments gratuits déjà posés
  * @returns {number}
  */
-export function itemsToPlace(record, smallMilestone, placed) {
-  const earned = milestoneCount(record, smallMilestone);
-  const left = earned - BigInt(placed);
-  if (left <= 0n) return 0;
+export function itemsToPlace(earned, placed) {
+  const left = earned - placed;
+  if (left <= 0) return 0;
   // Affichage : au-delà d'un million d'éléments en attente, le nombre exact n'a plus d'intérêt.
-  return left > 1_000_000n ? 1_000_000 : Number(left);
+  return Math.min(left, 1_000_000);
 }
 
 /**

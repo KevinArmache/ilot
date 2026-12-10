@@ -3,11 +3,12 @@ import { randomUUID } from 'node:crypto';
 import { prisma } from '../prisma.js';
 import { inTransaction } from '../transaction.js';
 import { getFreeItems } from '../settings.js';
-import { milestoneCount } from '../rules/milestones.js';
 import { cellKey, checkPlacement, itemsToPlace } from './placement.js';
 import { createIsland } from './terrain.js';
 
 // L'île d'un joueur : forme (graine et grands paliers), éléments posés, éléments à poser.
+// Les paliers gagnés sont comptés par la base (island.smallCount et bigCount) : ils ne
+// baissent jamais, même quand la monnaie perd de sa valeur et que ses seuils montent.
 // Le serveur décide seul : la scène 3D propose une case, ce module la vérifie.
 // Verrou : la ligne de l'île (FOR UPDATE), comme les dépôts qui mettent le record à jour.
 
@@ -29,25 +30,25 @@ export class IslandError extends Error {
 }
 
 /**
- * @param {bigint} record
- * @param {bigint} bigMilestone
+ * Grands paliers dessinés (la taille de l'île à l'écran).
+ *
+ * @param {number} bigCount grands paliers gagnés
  */
-export function drawnBigCount(record, bigMilestone) {
-  const count = milestoneCount(record, bigMilestone);
-  return count > BigInt(MAX_DRAWN_BIG_MILESTONES) ? MAX_DRAWN_BIG_MILESTONES : Number(count);
+export function drawnBigCount(bigCount) {
+  return Math.min(Math.max(0, bigCount), MAX_DRAWN_BIG_MILESTONES);
 }
 
 /**
- * Ligne de l'île verrouillée, avec les seuils de paliers de sa monnaie.
+ * Ligne de l'île verrouillée, avec ses paliers gagnés.
  *
  * @param {Tx} tx
  * @param {string} userId
  */
 export async function lockIsland(tx, userId) {
-  /** @type {{ seed: number, record: bigint, currencyCode: string, smallMilestone: bigint, bigMilestone: bigint }[]} */
+  /** @type {{ seed: number, record: bigint, currencyCode: string, smallCount: number, bigCount: number }[]} */
   const rows = await tx.$queryRaw`
-    SELECT i."seed", i."record", i."currencyCode", c."smallMilestone", c."bigMilestone"
-    FROM "island" i JOIN "currency" c ON c."code" = i."currencyCode"
+    SELECT i."seed", i."record", i."currencyCode", i."smallCount", i."bigCount"
+    FROM "island" i
     WHERE i."userId" = ${userId}
     FOR UPDATE OF i`;
   if (!rows.length) throw new IslandError('no_island');
@@ -75,9 +76,9 @@ export async function placeItem({ userId, kind, x, z, rotation = 0 }, { db = pri
 
     const placed = await tx.placedItem.findMany({ where: { userId }, select: { x: true, z: true, source: true } });
     const placedFree = placed.filter((item) => item.source === 'MILESTONE').length;
-    if (itemsToPlace(island.record, island.smallMilestone, placedFree) <= 0) throw new IslandError('nothing_to_place');
+    if (itemsToPlace(island.smallCount, placedFree) <= 0) throw new IslandError('nothing_to_place');
 
-    const shape = createIsland(island.seed, drawnBigCount(island.record, island.bigMilestone));
+    const shape = createIsland(island.seed, drawnBigCount(island.bigCount));
     const occupied = new Set(placed.map((item) => cellKey(item.x, item.z)));
     const refused = checkPlacement({ island: shape, x, z, occupied });
     if (refused) throw new IslandError(refused);
@@ -106,7 +107,7 @@ export async function placeShopItem({ userId, purchaseId, x, z, rotation = 0 }, 
     if (purchase.placedItem) throw new IslandError('already_placed');
 
     const placed = await tx.placedItem.findMany({ where: { userId }, select: { x: true, z: true } });
-    const shape = createIsland(island.seed, drawnBigCount(island.record, island.bigMilestone));
+    const shape = createIsland(island.seed, drawnBigCount(island.bigCount));
     const occupied = new Set(placed.map((item) => cellKey(item.x, item.z)));
     const refused = checkPlacement({ island: shape, x, z, occupied });
     if (refused) throw new IslandError(refused);
@@ -140,7 +141,7 @@ export async function moveItem({ userId, itemId, x, z, rotation = 0 }, { db = pr
     const item = placed.find((candidate) => candidate.id === itemId);
     if (!item) throw new IslandError('not_found');
 
-    const shape = createIsland(island.seed, drawnBigCount(island.record, island.bigMilestone));
+    const shape = createIsland(island.seed, drawnBigCount(island.bigCount));
     const occupied = new Set(placed.filter((other) => other.id !== itemId).map((other) => cellKey(other.x, other.z)));
     const refused = checkPlacement({ island: shape, x, z, occupied });
     if (refused) throw new IslandError(refused);
@@ -166,7 +167,8 @@ export async function getIslandScene(userId, { db = prisma } = {}) {
     select: {
       seed: true,
       record: true,
-      currency: { select: { smallMilestone: true, bigMilestone: true } },
+      smallCount: true,
+      bigCount: true,
       items: {
         select: { id: true, kind: true, source: true, x: true, z: true, rotation: true },
         orderBy: { createdAt: 'asc' },
@@ -183,8 +185,10 @@ export async function getIslandScene(userId, { db = prisma } = {}) {
   return {
     seed: island.seed,
     record: island.record,
-    bigCount: drawnBigCount(island.record, island.currency.bigMilestone),
-    toPlace: itemsToPlace(island.record, island.currency.smallMilestone, placedFree),
+    // Paliers gagnés (pour la maison et « Plus que… ») ; bigCount : taille dessinée.
+    earned: { small: island.smallCount, big: island.bigCount },
+    bigCount: drawnBigCount(island.bigCount),
+    toPlace: itemsToPlace(island.smallCount, placedFree),
     items: island.items.map(({ id, kind, x, z, rotation }) => ({ id, kind, x, z, rotation })),
     shopToPlace: purchases
       .filter((purchase) => purchase.placement === 'CELL')

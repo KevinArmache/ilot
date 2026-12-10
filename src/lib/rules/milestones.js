@@ -48,15 +48,19 @@ export function crossedMilestones(previousRecord, newRecord, threshold) {
 /**
  * Ce qu'il manque au solde total pour franchir le prochain palier (« Plus que 5 000 FC ! »).
  * Le prochain palier est le premier seuil au-dessus du record ; après un retrait, il faut
- * donc aussi regagner l'écart entre le solde et le record.
+ * donc aussi regagner l'écart entre le solde et le record. Les paliers déjà gagnés (earned)
+ * ne se perdent pas : si la monnaie a baissé et que le seuil a monté, le prochain palier est
+ * le suivant de ceux-là.
  *
  * @param {bigint} record
  * @param {bigint} total solde disponible + bloqué
  * @param {bigint} threshold
+ * @param {bigint} [earned] paliers déjà gagnés (island.smallCount)
  * @returns {bigint}
  */
-export function remainingToNext(record, total, threshold) {
+export function remainingToNext(record, total, threshold, earned = 0n) {
   const best = nextRecord(record, total);
-  const next = (milestoneCount(best, threshold) + 1n) * threshold;
+  const reached = milestoneCount(best, threshold);
+  const next = ((earned > reached ? earned : reached) + 1n) * threshold;
   return next - total;
 }

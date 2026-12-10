@@ -10,6 +10,7 @@ const item = (row) => ({
   placement: 'CELL',
   maxPerPlayer: null,
   unlockAt: 100_000n,
+  unlockAtUsd: 5_000n,
   price: 1_000n,
   ...row,
 });
@@ -23,6 +24,17 @@ describe('vue de la boutique', () => {
   it('débloqué dès que le record atteint le seuil, même si le solde a baissé depuis', () => {
     const [dog] = shopEntries({ items: [item({})], record: 100_000n, available: 500n, owned: new Map() });
     expect(dog).toMatchObject({ unlocked: true, missing: 0n, progress: 1, affordable: false });
+  });
+
+  it('reste débloqué après une baisse de la monnaie : 10 petits paliers de 5 $ valent 50 $', () => {
+    const [dog] = shopEntries({
+      items: [item({ unlockAt: 120_000n })],
+      record: 100_000n,
+      earnedUsd: 10n * 500n,
+      available: 500n,
+      owned: new Map(),
+    });
+    expect(dog).toMatchObject({ unlocked: true, missing: 0n, progress: 1 });
   });
 
   it('compte les exemplaires et la limite par joueur', () => {

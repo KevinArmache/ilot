@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { createPlayer, deposit, rejects, withPlayer } from '@/test/players';
-import { addSetting } from '../settings.js';
+import { addSetting, getSetting } from '../settings.js';
 import {
   acceptFriendInvite,
   createFriendInvite,
@@ -69,7 +69,7 @@ async function recordEventAt(tx, userId, { oldRecord, newRecord, at }) {
  * @param {string[]} dates ISO, du plus ancien au plus récent
  * @param {bigint} [amount]
  */
-async function depositsAt(tx, userId, dates, amount = 1_000n) {
+async function depositsAt(tx, userId, dates, amount = 2_000n) {
   for (const at of dates) {
     await deposit(tx, userId, amount);
     await tx.$executeRawUnsafe('ALTER TABLE "payment" DISABLE TRIGGER "payment_completed_guard"');
@@ -283,11 +283,9 @@ describe('scores', () => {
       expect(await streak(lastWeek, new Date('2026-12-13T22:59:00Z'))).toBe(1);
       expect(await streak(lastWeek, new Date('2026-12-13T23:00:00Z'))).toBe(0);
 
-      // Un dépôt sous le minimum de la série ne compte pas.
-      await addSetting(tx, {
-        key: 'leaderboards.streakMinDeposit',
-        value: { CDF: '5000', XOF: '300', XAF: '300', USD: '100' },
-      });
+      // Un dépôt sous le minimum de la série ne compte pas (2 000 FC = 1 $ < 2,50 $).
+      const usd = /** @type {Record<string, unknown>} */ (await getSetting('amounts.usd', { db: tx }));
+      await addSetting(tx, { key: 'amounts.usd', value: { ...usd, streakMinDeposit: '250' } });
       expect(await streak(regular)).toBe(0);
     });
   });

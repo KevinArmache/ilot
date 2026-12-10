@@ -307,6 +307,7 @@
   "island": {
     "metaTitle": "Mon île",
     "greeting": "Bonjour {name}",
+    "equivalent": "soit environ {amount}",
     "balanceTitle": "Ton épargne",
     "available": "Disponible",
     "locked": "Bloqué",

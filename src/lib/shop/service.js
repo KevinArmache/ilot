@@ -10,6 +10,7 @@ import { drawnBigCount, IslandError, lockIsland } from '../island/service.js';
 import { buildableCells, createIsland } from '../island/terrain.js';
 import { canAfford, isUnlocked } from '../rules/shop.js';
 import { shopEntries } from './catalog.js';
+import { getUsdAmounts } from '../settings.js';
 
 // Boutique d'objets vivants (section 5) : objets en vente pour un joueur et achat.
 // Un achat retire le prix du disponible (jamais du bloqué) vers shop_revenue, dans la même
@@ -54,6 +55,7 @@ async function itemsOnSale(db, { countryCode, currencyCode, now, shopItemId }) {
       placement: true,
       maxPerPlayer: true,
       countries: true,
+      unlockAtUsd: true,
       prices: { where: { currencyCode }, select: { unlockAt: true, price: true } },
     },
     orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
@@ -72,19 +74,31 @@ async function itemsOnSale(db, { countryCode, currencyCode, now, shopItemId }) {
 export async function getShop(userId, { db = prisma, now = new Date() } = {}) {
   const profile = await db.playerProfile.findUnique({
     where: { userId },
-    select: { countryCode: true, currencyCode: true, user: { select: { island: { select: { record: true } } } } },
+    select: {
+      countryCode: true,
+      currencyCode: true,
+      user: { select: { island: { select: { record: true, smallCount: true } } } },
+    },
   });
-  if (!profile?.user.island) return null;
+  const island = profile?.user.island;
+  if (!profile || !island) return null;
   const { countryCode, currencyCode } = profile;
-  const [items, balances, purchases] = await Promise.all([
+  const [items, balances, purchases, usd] = await Promise.all([
     itemsOnSale(db, { countryCode, currencyCode, now }),
     getBalances(db, userId, currencyCode),
     db.purchase.groupBy({ by: ['shopItemId'], where: { userId }, _count: { _all: true } }),
+    getUsdAmounts({ db }),
   ]);
   const owned = new Map(purchases.map((row) => [row.shopItemId, row._count._all]));
   return {
     available: balances.available,
-    entries: shopEntries({ items, record: profile.user.island.record, available: balances.available, owned }),
+    entries: shopEntries({
+      items,
+      record: island.record,
+      earnedUsd: BigInt(island.smallCount) * usd.smallMilestone,
+      available: balances.available,
+      owned,
+    }),
   };
 }
 
@@ -118,7 +132,9 @@ export async function buyItem({ userId, shopItemId, idempotencyKey, now = new Da
         shopItemId,
       });
       if (!item) throw new ShopError('not_found');
-      if (!isUnlocked(island.record, item.unlockAt)) throw new ShopError('locked');
+      const usd = await getUsdAmounts({ db: tx });
+      const earned = { earnedUsd: BigInt(island.smallCount) * usd.smallMilestone, unlockAtUsd: item.unlockAtUsd };
+      if (!isUnlocked(island.record, item.unlockAt, earned)) throw new ShopError('locked');
       if (item.maxPerPlayer !== null) {
         const bought = await tx.purchase.count({ where: { userId, shopItemId } });
         if (bought >= item.maxPerPlayer) throw new ShopError('limit_reached');
@@ -194,13 +210,13 @@ async function findPurchase(db, userId, idempotencyKey) {
  *
  * @param {Tx} tx
  * @param {string} userId
- * @param {{ seed: number, record: bigint, bigMilestone: bigint }} island
+ * @param {{ seed: number, bigCount: number }} island
  */
 async function hasRoom(tx, userId, island) {
   const [placed, waiting] = await Promise.all([
     tx.placedItem.count({ where: { userId } }),
     tx.purchase.count({ where: { userId, placement: 'CELL', placedItem: null } }),
   ]);
-  const cells = buildableCells(createIsland(island.seed, drawnBigCount(island.record, island.bigMilestone))).length;
+  const cells = buildableCells(createIsland(island.seed, drawnBigCount(island.bigCount))).length;
   return placed + waiting + 1 <= cells;
 }

@@ -307,6 +307,7 @@
   "island": {
     "metaTitle": "My island",
     "greeting": "Hello {name}",
+    "equivalent": "about {amount}",
     "balanceTitle": "Your savings",
     "available": "Available",
     "locked": "Locked",

@@ -74,4 +74,11 @@ describe('« Plus que X » pour le prochain palier', () => {
     // record 95 000, solde retombé à 40 000 : le prochain palier est 100 000
     expect(remainingToNext(95_000n, 40_000n, THRESHOLDS.CDF.small)).toBe(60_000n);
   });
+
+  it('après une baisse de la monnaie, vise le palier qui suit ceux déjà gagnés', () => {
+    // 25 petits paliers gagnés à 10 000 FC ; le seuil passe à 20 000 FC, record 350 000 :
+    // le 26e palier arrive à 520 000 FC.
+    expect(remainingToNext(350_000n, 350_000n, 20_000n, 25n)).toBe(170_000n);
+    expect(remainingToNext(350_000n, 350_000n, 20_000n, 3n)).toBe(10_000n);
+  });
 });

@@ -13,6 +13,8 @@ import { fillTemplate } from '@/lib/email';
 import { getVault } from '@/lib/vault/service';
 import { settlePlayerVault } from '@/lib/vault/settle';
 import { formatCalendarDate, formatInstant } from '@/lib/vault/format';
+import { getRatedCurrencies } from '@/lib/rates/service';
+import { convert } from '@/lib/rules/exchange';
 import { getLocale } from '@/i18n/server';
 import { loadTranslations } from '@/i18n/translations';
 import { intlLocales } from '@/i18n/config';
@@ -32,7 +34,7 @@ export default async function IslandPage() {
   const locale = await getLocale();
   // Blocages arrivés à leur date : rendus au disponible avant l'affichage.
   await settlePlayerVault(userId);
-  const [t, balances, levels, freeKinds, island, payments, vault, shop, lastDeposit] = await Promise.all([
+  const [t, balances, levels, freeKinds, island, payments, vault, shop, lastDeposit, rated] = await Promise.all([
     loadTranslations(locale),
     getBalances(prisma, userId, profile.currencyCode),
     getHouseLevels(),
@@ -56,12 +58,26 @@ export default async function IslandPage() {
       orderBy: { completedAt: 'desc' },
       select: { id: true },
     }),
+    getRatedCurrencies(),
   ]);
   const pendingEmergency = vault.active.find((lock) => lock.pending)?.pending ?? null;
   const { currency } = profile;
   const money = (/** @type {bigint} */ amount) => formatMoney(amount, currency, locale);
   const record = nextRecord(island?.record ?? 0n, balances.total);
-  const house = houseLevel(milestoneCount(record, currency.bigMilestone), levels);
+  // Paliers gagnés : jamais moins que ceux comptés par la base (une baisse de la monnaie ne
+  // fait pas reculer la maison).
+  const earnedBig = BigInt(island?.earned.big ?? 0);
+  const reachedBig = milestoneCount(record, currency.bigMilestone);
+  const house = houseLevel(earnedBig > reachedBig ? earnedBig : reachedBig, levels);
+  // Équivalent dans l'autre monnaie : en dollars pour un compte en monnaie locale, et l'inverse.
+  const account = rated.get(currency.code);
+  const other = rated.get(currency.code === 'USD' ? profile.country.currencyCode : 'USD');
+  const equivalent =
+    account && other && other.code !== account.code && balances.total > 0n
+      ? fillTemplate(t.island.equivalent, {
+          amount: formatMoney(convert(balances.total, account, other), other, locale),
+        })
+      : null;
   const extraFloors = house.extraFloors > 1_000_000n ? 1_000_000 : Number(house.extraFloors);
   const houseNames = /** @type {Record<string, string>} */ (t.island.houseLevels);
   const provider = getActiveProvider();
@@ -73,10 +89,17 @@ export default async function IslandPage() {
       locale={locale}
       t={t}
       greeting={fillTemplate(t.island.greeting, { name: profile.legalName.split(' ')[0] })}
-      balances={{ total: money(balances.total), available: money(balances.available), locked: money(balances.locked) }}
+      balances={{
+        total: money(balances.total),
+        equivalent,
+        available: money(balances.available),
+        locked: money(balances.locked),
+      }}
       record={money(record)}
       nextMilestone={fillTemplate(t.island.nextMilestone, {
-        amount: money(remainingToNext(record, balances.total, currency.smallMilestone)),
+        amount: money(
+          remainingToNext(record, balances.total, currency.smallMilestone, BigInt(island?.earned.small ?? 0)),
+        ),
       })}
       house={{
         name: houseNames[house.level] ?? house.level,

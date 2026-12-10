@@ -12,6 +12,7 @@ const countrySelect = /** @type {const} */ ({
   timeZone: true,
   dialCode: true,
   isOpen: true,
+  keepsLeadingZero: true,
   currency: { select: { code: true, symbol: true, decimals: true, smallMilestone: true, bigMilestone: true } },
 });
 

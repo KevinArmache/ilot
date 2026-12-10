@@ -25,7 +25,7 @@ export const getPlayerProfile = cache(async (/** @type {string} */ userId) =>
       pseudonym: true,
       leaderboardPublic: true,
       leaderboardShowCity: true,
-      country: { select: { code: true, timeZone: true, dialCode: true } },
+      country: { select: { code: true, timeZone: true, dialCode: true, currencyCode: true } },
       currency: { select: { code: true, symbol: true, decimals: true, smallMilestone: true, bigMilestone: true } },
     },
   }),

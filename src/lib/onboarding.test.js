@@ -31,6 +31,14 @@ describe('toInternationalNumber', () => {
   it.each(['', 'abc', '12', '+2250701020304', '+24381'])('refuse %s', (input) => {
     expect(toInternationalNumber(input, '+243')).toBeNull();
   });
+
+  it.each([
+    ['07 01 02 03 04', '+225', '+2250701020304'],
+    ['01 97 50 50 50', '+229', '+2290197505050'],
+    ['+2250701020304', '+225', '+2250701020304'],
+  ])('garde le 0 initial là où il fait partie du numéro : %s', (input, dialCode, expected) => {
+    expect(toInternationalNumber(input, dialCode, { keepsLeadingZero: true })).toBe(expected);
+  });
 });
 
 describe('parseOnboarding', () => {

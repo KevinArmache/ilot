@@ -1,5 +1,8 @@
+import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { deposit, rejects, withPlayer } from '@/test/players';
+import { buyItem, getShop } from '../shop/service.js';
+import { setManualRate } from './refresh.js';
 
 // Taux de change, réseaux et compteurs de l'île (`pnpm test:db` sur PGlite, taux de test :
 // 2 000 FC pour 1 $, petit palier 10 000 FC, grand palier 100 000 FC). Chaque test tourne
@@ -151,6 +154,29 @@ describe('pays et réseaux', () => {
           () => tx.$executeRaw`UPDATE "playerProfile" SET "networkCode" = ${ivorian.code} WHERE "userId" = ${userId}`,
         ),
       ).toMatch(/is not a network of CD/);
+    });
+  });
+});
+
+describe('boutique et baisse de la monnaie', () => {
+  it('un objet débloqué reste achetable quand son seuil en francs monte', async () => {
+    await withPlayer(50_000n, async (tx, userId) => {
+      // Le franc baisse : 2 400 FC pour 1 $, le manguier (25 $) passe de 50 000 à 60 000 FC.
+      await setManualRate({ code: 'CDF', unitsPerUsd: 2_400_000_000n, actorId: userId, db: tx });
+      const shop = await getShop(userId, { db: tx });
+      expect(shop?.entries.find((entry) => entry.id === 'shop-mango')).toMatchObject({
+        unlockAt: 60_000n,
+        price: 600n,
+        unlocked: true,
+      });
+      // Le chien (50 $ = 10 petits paliers) reste verrouillé : 5 paliers seulement.
+      expect(shop?.entries.find((entry) => entry.id === 'shop-dog')).toMatchObject({ unlocked: false });
+      await expect(
+        buyItem({ userId, shopItemId: 'shop-mango', idempotencyKey: randomUUID() }, { db: tx }),
+      ).resolves.toMatchObject({ kind: 'mango', price: 600n });
+      await expect(
+        buyItem({ userId, shopItemId: 'shop-dog', idempotencyKey: randomUUID() }, { db: tx }),
+      ).rejects.toMatchObject({ code: 'locked' });
     });
   });
 });

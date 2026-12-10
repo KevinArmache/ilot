@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { FEE_MODES } from '@/lib/rules/fees';
 import { ITEM_KINDS } from '@/lib/island/placement';
+import { parseUsdAmounts, paymentAmounts } from '@/lib/rates/derived';
+import { getRatedCurrency } from '@/lib/rates/service';
 
 // Réglages avec historique (table Setting). Un changement ajoute une ligne ; la valeur en
 // vigueur à une date est la plus récente dont validFrom est passé. Une opération lit les
@@ -81,32 +83,34 @@ export async function getHouseLevels(options) {
   return houseLevelsSchema.parse(await getSetting('game.houseLevels', options));
 }
 
-const amountSchema = z
-  .string()
-  .regex(/^\d{1,18}$/)
-  .transform((value) => BigInt(value));
-const limitsSchema = z.record(
-  z.string().regex(/^[A-Z]{3}$/),
-  z.object({
-    minDeposit: amountSchema,
-    maxDeposit: amountSchema,
-    minWithdrawal: amountSchema,
-    maxWithdrawal: amountSchema,
-  }),
-);
+/**
+ * Montants de référence en cents de dollar (réglage amounts.usd) : paliers, plafonds de
+ * paiement, minimum de la série. Chaque monnaie en reçoit l'équivalent au taux du jour.
+ *
+ * @param {{ at?: Date, db?: Db }} [options]
+ */
+export async function getUsdAmounts(options) {
+  return parseUsdAmounts(await getSetting('amounts.usd', options));
+}
 
 /**
- * Plafonds par opération dans une monnaie (niveau KYC 1). Sans plafond pour la monnaie :
- * erreur, on ne laisse jamais passer un paiement sans limite.
+ * Plafonds par opération dans une monnaie (niveau KYC 1) : les montants en dollars convertis
+ * au taux du jour (dépôt minimum 1 $ partout). Sans taux pour la monnaie : erreur, on ne
+ * laisse jamais passer un paiement sans limite.
  *
  * @param {string} currency
  * @param {{ at?: Date, db?: Db }} [options]
  * @returns {Promise<import('./payments/quote.js').PaymentLimits>}
  */
-export async function getPaymentLimits(currency, options) {
-  const limits = limitsSchema.parse(await getSetting('payments.limits', options))[currency];
-  if (!limits) throw new Error(`payment limits not defined for ${currency}`);
-  return limits;
+export async function getPaymentLimits(currency, { at, db = prisma } = {}) {
+  const [usd, unit] = await Promise.all([getUsdAmounts({ at, db }), getRatedCurrency(currency, { db })]);
+  const amounts = paymentAmounts(usd, unit);
+  return {
+    minDeposit: amounts.deposit.min,
+    maxDeposit: amounts.deposit.max,
+    minWithdrawal: amounts.withdrawal.min,
+    maxWithdrawal: amounts.withdrawal.max,
+  };
 }
 
 /**
@@ -181,19 +185,6 @@ export async function getFreeItems(options) {
     .array(z.enum(ITEM_KINDS))
     .min(1)
     .parse(await getSetting('island.freeItems', options));
-}
-
-/**
- * Dépôt minimum, par monnaie, pour qu'une semaine compte dans la série de régularité (section 3.6).
- *
- * @param {{ at?: Date, db?: Db }} [options]
- * @returns {Promise<Map<string, bigint>>}
- */
-export async function getStreakMinDeposits(options) {
-  const values = z
-    .record(z.string().regex(/^[A-Z]{3}$/), amountSchema)
-    .parse(await getSetting('leaderboards.streakMinDeposit', options));
-  return new Map(Object.entries(values));
 }
 
 /**

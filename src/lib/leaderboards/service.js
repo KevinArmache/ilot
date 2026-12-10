@@ -4,7 +4,7 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../prisma.js';
 import { recordAudit } from '../audit.js';
 import { houseLevel } from '../rules/house.js';
-import { getBlockedWords, getHouseLevels, getStreakMinDeposits } from '../settings.js';
+import { getBlockedWords, getHouseLevels, getUsdAmounts } from '../settings.js';
 import { checkPseudonym } from './pseudonym.js';
 
 // Classements (section 3.6, D14). Les scores se calculent dans la base, à la demande :
@@ -93,7 +93,7 @@ function players(scope, viewerId, nowIso) {
   const inScope = audience(scope, viewerId);
   return Prisma.sql`
     SELECT p."userId", p."pseudonym", p."legalName", p."leaderboardShowCity", ci."name" AS "cityName",
-           co."timeZone", cu."bigMilestone", i."record", i."seed",
+           co."timeZone", cu."decimals", i."bigCount", i."record", i."seed",
            (${listed(scope)}) AS "listed",
            (${inScope}) AS "inScope",
            (${nowIso}::timestamptz AT TIME ZONE co."timeZone") AS "localNow"
@@ -111,15 +111,15 @@ function players(scope, viewerId, nowIso) {
  *
  * @param {Board} board
  * @param {string} nowIso
- * @param {Map<string, bigint>} minDeposits
+ * @param {bigint} streakMinUsd dépôt minimum de la série, en cents de dollar
  */
-function scores(board, nowIso, minDeposits) {
+function scores(board, nowIso, streakMinUsd) {
   const nowUtc = Prisma.sql`(${nowIso}::timestamptz AT TIME ZONE 'UTC')`;
   if (board === 'island') {
     return Prisma.sql`
-      SELECT pl.*, (pl."record" / pl."bigMilestone") AS "score",
+      SELECT pl.*, pl."bigCount"::bigint AS "score",
              (SELECT min(e."createdAt") FROM "islandRecordEvent" e
-               WHERE e."userId" = pl."userId" AND e."bigAfter" >= pl."record" / pl."bigMilestone"
+               WHERE e."userId" = pl."userId" AND e."bigAfter" >= pl."bigCount"
                  AND e."createdAt" <= ${nowUtc}) AS "reachedAt"
       FROM players pl`;
   }
@@ -135,10 +135,10 @@ function scores(board, nowIso, minDeposits) {
           AND ((e."createdAt" AT TIME ZONE 'UTC') AT TIME ZONE pl."timeZone") >= date_trunc('month', pl."localNow")
       ) m ON true`;
   }
-  const codes = [...minDeposits.keys()];
-  const mins = [...minDeposits.values()].map(String);
   // Semaines (locales) avec un dépôt du joueur lui-même ; on remonte depuis la plus récente,
   // qui doit être la semaine en cours ou la précédente, tant que les semaines se suivent.
+  // Un dépôt compte s'il vaut le minimum en dollars au taux du jour où il a été fait
+  // (payment.accountRate), à 0,5 % près : l'arrondi à 3 chiffres du minimum affiché.
   return Prisma.sql`
     SELECT pl.*, coalesce(st."score", 0) AS "score", st."reachedAt"
     FROM players pl
@@ -152,10 +152,10 @@ function scores(board, nowIso, minDeposits) {
                  date_trunc('week', (pay."completedAt" AT TIME ZONE 'UTC') AT TIME ZONE pl2."timeZone") AS "week"
           FROM "payment" pay
           JOIN players pl2 ON pl2."userId" = pay."userId"
-          JOIN unnest(${codes}::text[], ${mins}::text[]) AS m("code", "min") ON m."code" = pay."currency"
           WHERE pay."kind" = 'DEPOSIT' AND pay."status" = 'SUCCEEDED'
             AND pay."completedAt" <= ${nowUtc}
-            AND pay."ledgerAmount" >= m."min"::bigint
+            AND pay."ledgerAmount"::numeric * 100000000000
+                >= ${streakMinUsd.toString()}::numeric * 995 * power(10::numeric, pl2."decimals") * pay."accountRate"
         ) d
         GROUP BY d."userId", d."week"
         WINDOW w AS (PARTITION BY d."userId" ORDER BY d."week" DESC)
@@ -177,14 +177,11 @@ function scores(board, nowIso, minDeposits) {
 export async function getLeaderboard({ viewerId, board, scope, now = new Date(), limit = 50 }, { db = prisma } = {}) {
   if (!BOARDS.includes(board)) throw new TypeError(`unknown board ${board}`);
   const nowIso = now.toISOString();
-  const [minDeposits, levels] = await Promise.all([
-    board === 'streak' ? getStreakMinDeposits({ db }) : Promise.resolve(new Map()),
-    getHouseLevels({ db }),
-  ]);
-  /** @type {{ kind: string, rank: bigint, pseudonym: string, legalName: string, cityName: string | null, leaderboardShowCity: boolean, score: bigint, seed: number, record: bigint, bigMilestone: bigint, listed: boolean, isViewer: boolean }[]} */
+  const [usd, levels] = await Promise.all([getUsdAmounts({ db }), getHouseLevels({ db })]);
+  /** @type {{ kind: string, rank: bigint, pseudonym: string, legalName: string, cityName: string | null, leaderboardShowCity: boolean, score: bigint, seed: number, record: bigint, bigCount: number, listed: boolean, isViewer: boolean }[]} */
   const rows = await db.$queryRaw`
     WITH players AS (${players(scope, viewerId, nowIso)}),
-    scores AS (${scores(board, nowIso, minDeposits)}),
+    scores AS (${scores(board, nowIso, usd.streakMinDeposit)}),
     ranked AS (
       SELECT s.*, row_number() OVER (ORDER BY s."score" DESC, s."reachedAt" ASC NULLS LAST, s."userId") AS "rank"
       FROM scores s WHERE s."listed" AND s."inScope" AND s."score" > 0
@@ -197,21 +194,21 @@ export async function getLeaderboard({ viewerId, board, scope, now = new Date(),
       FROM scores s WHERE s."userId" = ${viewerId} AND s."inScope"
     )
     SELECT 'row' AS "kind", r."rank", r."pseudonym", r."legalName", r."cityName", r."leaderboardShowCity",
-           r."score", r."seed", r."record", r."bigMilestone", r."listed", (r."userId" = ${viewerId}) AS "isViewer"
+           r."score", r."seed", r."record", r."bigCount", r."listed", (r."userId" = ${viewerId}) AS "isViewer"
     FROM ranked r LEFT JOIN viewer v ON true
     WHERE r."rank" <= ${limit}
        OR (v."score" > 0 AND r."rank" BETWEEN coalesce(v."ownRank", v."wouldBe") - 1
                                        AND coalesce(v."ownRank", v."wouldBe") + (CASE WHEN v."ownRank" IS NULL THEN 0 ELSE 1 END))
     UNION ALL
     SELECT 'viewer', CASE WHEN v."score" > 0 THEN coalesce(v."ownRank", v."wouldBe") END, v."pseudonym", v."legalName",
-           v."cityName", v."leaderboardShowCity", v."score", v."seed", v."record", v."bigMilestone", v."listed", true
+           v."cityName", v."leaderboardShowCity", v."score", v."seed", v."record", v."bigCount", v."listed", true
     FROM viewer v
     ORDER BY "kind", "rank"`;
 
   const friends = scope.kind === 'friends';
   /** @param {(typeof rows)[number]} row */
   const islandOf = (row) => {
-    const big = row.record / row.bigMilestone;
+    const big = BigInt(row.bigCount);
     const house = houseLevel(big, levels);
     return {
       seed: row.seed,
