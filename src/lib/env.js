@@ -31,8 +31,12 @@ export const serverEnvSchema = z.object({
   // Secret mêlé au hachage des codes PIN : sans lui, une copie de la base ne suffit pas
   // pour retrouver un code à 4 chiffres.
   PIN_PEPPER: z.string().min(32, 'PIN_PEPPER doit contenir au moins 32 caractères'),
-  // Envoi des e-mails par Resend (facultatif en développement : console).
-  RESEND_API_KEY: optional(z.string().startsWith('re_', 'RESEND_API_KEY commence par re_')),
+  // Envoi des e-mails par Nodemailer, sur le serveur SMTP de la boîte d'envoi (facultatif en
+  // développement : console). 465 = TLS dès la connexion, 587 (par défaut) = STARTTLS.
+  SMTP_HOST: optional(z.string().regex(/^[A-Za-z0-9.-]+$/, 'SMTP_HOST : nom du serveur SMTP, sans protocole')),
+  SMTP_PORT: optional(z.coerce.number().int().min(1).max(65_535)),
+  SMTP_USER: optional(z.string().min(1)),
+  SMTP_PASSWORD: optional(z.string().min(1)),
   EMAIL_FROM: optional(z.string().min(3)),
   // Paiements : `test` (simulation locale, refusée sur la production Vercel). SasPay viendra
   // avec sa documentation et ses clés (point ouvert n° 1). Vide : paiements fermés.
@@ -41,10 +45,14 @@ export const serverEnvSchema = z.object({
   // Secret envoyé par Vercel Cron à /api/cron/* (en-tête Authorization: Bearer).
   CRON_SECRET: optional(z.string().min(32, 'CRON_SECRET doit contenir au moins 32 caractères')),
   // Notifications push (Web Push) : paire de clés VAPID (`web-push generate-vapid-keys`).
-  VAPID_PUBLIC_KEY: optional(z.string().regex(/^[A-Za-z0-9_-]{80,100}$/, 'VAPID_PUBLIC_KEY : clé publique VAPID (base64url)')),
-  VAPID_PRIVATE_KEY: optional(z.string().regex(/^[A-Za-z0-9_-]{40,50}$/, 'VAPID_PRIVATE_KEY : clé privée VAPID (base64url)')),
+  VAPID_PUBLIC_KEY: optional(
+    z.string().regex(/^[A-Za-z0-9_-]{80,100}$/, 'VAPID_PUBLIC_KEY : clé publique VAPID (base64url)'),
+  ),
+  VAPID_PRIVATE_KEY: optional(
+    z.string().regex(/^[A-Za-z0-9_-]{40,50}$/, 'VAPID_PRIVATE_KEY : clé privée VAPID (base64url)'),
+  ),
   // Contact du serveur d'envoi (mailto: ou https:) ; par défaut l'URL du site si elle est en https.
-  VAPID_SUBJECT: optional(z.string().regex(/^(mailto:|https:\/\/)/,'VAPID_SUBJECT commence par mailto: ou https://')),
+  VAPID_SUBJECT: optional(z.string().regex(/^(mailto:|https:\/\/)/, 'VAPID_SUBJECT commence par mailto: ou https://')),
   // Portes d'installation et de notifications (section 6.1). Toujours actives sur la production
   // Vercel ; `off` pour le développement sur ordinateur et les tests de bout en bout.
   PWA_GATES: optional(z.enum(['on', 'off'])),

@@ -54,9 +54,13 @@ describe('parseServerEnv', () => {
     expect(() => parseServerEnv({ ...valid, PWA_GATES: 'peut-être' })).toThrow(/PWA_GATES/);
   });
 
-  it('ignore une clé Resend vide, refuse une clé mal formée', () => {
-    expect(parseServerEnv({ ...valid, RESEND_API_KEY: '', EMAIL_FROM: '' }).RESEND_API_KEY).toBeUndefined();
-    expect(() => parseServerEnv({ ...valid, RESEND_API_KEY: 'abc' })).toThrow(/RESEND_API_KEY/);
+  it('lit les réglages SMTP, ignore les valeurs vides et refuse un serveur mal écrit', () => {
+    expect(parseServerEnv({ ...valid, SMTP_HOST: '', SMTP_PORT: '', EMAIL_FROM: '' }).SMTP_HOST).toBeUndefined();
+    expect(
+      parseServerEnv({ ...valid, SMTP_HOST: 'smtp.example.com', SMTP_PORT: '465', SMTP_USER: 'bonjour@example.com' }),
+    ).toMatchObject({ SMTP_HOST: 'smtp.example.com', SMTP_PORT: 465, SMTP_USER: 'bonjour@example.com' });
+    expect(() => parseServerEnv({ ...valid, SMTP_HOST: 'smtps://smtp.example.com' })).toThrow(/SMTP_HOST/);
+    expect(() => parseServerEnv({ ...valid, SMTP_PORT: '99999' })).toThrow(/SMTP_PORT/);
   });
 
   it('exige un secret de code PIN assez long', () => {

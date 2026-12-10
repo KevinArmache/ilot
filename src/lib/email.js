@@ -1,5 +1,6 @@
 // Envoi des e-mails de compte (confirmation de l'adresse, nouveau mot de passe).
-// - Avec RESEND_API_KEY et EMAIL_FROM : envoi par Resend (API HTTP, offre gratuite).
+// - Avec SMTP_HOST et EMAIL_FROM : envoi par Nodemailer, sur le serveur SMTP de la boîte
+//   d'envoi (port 465 chiffré dès la connexion, sinon STARTTLS obligatoire).
 // - Sinon, hors production : message écrit dans la console et gardé dans une boîte d'envoi
 //   en mémoire (utilisée par les tests).
 // - Sinon, en production : l'envoi échoue. On ne fait jamais semblant d'envoyer.
@@ -11,24 +12,44 @@ const OUTBOX_LIMIT = 50;
 /** @typedef {{ to: string, subject: string, text: string, sentAt: Date }} EmailMessage */
 /** @typedef {'verifyEmail' | 'resetPassword'} AccountEmailKind */
 
-const globalForEmail = /** @type {typeof globalThis & { __ilotEmailOutbox?: EmailMessage[] }} */ (globalThis);
+const globalForEmail =
+  /** @type {typeof globalThis & { __ilotEmailOutbox?: EmailMessage[], __ilotSmtp?: Promise<import('nodemailer').Transporter> }} */ (
+    globalThis
+  );
 
 /** Boîte d'envoi de développement (partagée entre les rechargements à chaud). */
 export const devOutbox = (globalForEmail.__ilotEmailOutbox ??= []);
 
 /**
- * @param {{ to: string, subject: string, text: string }} message
- * @param {{ apiKey: string, from: string }} config
- * @returns {Promise<void>}
+ * Réglages SMTP lus dans l'environnement.
+ *
+ * @param {Record<string, string | undefined>} env
  */
-async function sendWithResend({ to, subject, text }, { apiKey, from }) {
-  const response = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from, to: [to], subject, text }),
-    signal: AbortSignal.timeout(10_000),
-  });
-  if (!response.ok) throw new Error(`Email provider error: HTTP ${response.status}`);
+export function smtpOptions(env) {
+  const port = Number(env.SMTP_PORT || 587);
+  return {
+    host: env.SMTP_HOST,
+    port,
+    // 465 : TLS dès la connexion ; 587 et les autres : STARTTLS exigé, jamais en clair.
+    secure: port === 465,
+    requireTLS: port !== 465,
+    auth: env.SMTP_USER ? { user: env.SMTP_USER, pass: env.SMTP_PASSWORD ?? '' } : undefined,
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 15_000,
+  };
+}
+
+/**
+ * Connexion SMTP, créée au premier envoi et réutilisée ensuite.
+ *
+ * @returns {Promise<import('nodemailer').Transporter>}
+ */
+function smtpTransport() {
+  globalForEmail.__ilotSmtp ??= import('nodemailer').then(({ createTransport }) =>
+    createTransport(smtpOptions(process.env)),
+  );
+  return globalForEmail.__ilotSmtp;
 }
 
 /**
@@ -36,10 +57,18 @@ async function sendWithResend({ to, subject, text }, { apiKey, from }) {
  * @returns {Promise<void>}
  */
 export async function sendEmail({ to, subject, text }) {
-  const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.EMAIL_FROM;
-  if (apiKey && from && process.env.NODE_ENV !== 'test') {
-    return sendWithResend({ to, subject, text }, { apiKey, from });
+  if (process.env.SMTP_HOST && from && process.env.NODE_ENV !== 'test') {
+    const transport = await smtpTransport();
+    try {
+      await transport.sendMail({ from, to, subject, text });
+    } catch (error) {
+      // Message court : jamais le mot de passe SMTP ni le contenu de l'e-mail dans les journaux.
+      throw new Error(
+        `Email provider error: ${error instanceof Error && 'code' in error ? error.code : 'send failed'}`,
+      );
+    }
+    return;
   }
   if (process.env.NODE_ENV === 'production') {
     throw new Error('Email provider is not configured');

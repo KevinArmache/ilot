@@ -35,28 +35,29 @@ Tout le monde se connecte par **e-mail et mot de passe** (une seule instance Bet
   tout numéro qui ne commence pas par l'indicatif du pays.
 - Code PIN : 4 chiffres, haché (HMAC avec `PIN_PEPPER`, puis scrypt), bloqué 15 minutes après
   5 mauvais codes. La vérification se fait dans sa propre transaction (`checkUserPin`).
-- E-mails : envoyés par **Resend** quand `RESEND_API_KEY` et `EMAIL_FROM` sont renseignés (offre
-  gratuite : 3 000 e-mails par mois, domaine d'envoi à vérifier). Sinon, en développement, ils
-  s'affichent dans la console de `pnpm dev` ; en production, l'envoi échoue. Ils partent dans la
-  langue de l'interface.
+- E-mails : envoyés par **Nodemailer** sur le serveur SMTP de la boîte d'envoi quand `SMTP_HOST` et
+  `EMAIL_FROM` sont renseignés (port 465 chiffré dès la connexion, sinon STARTTLS exigé). Sinon, en
+  développement, ils s'affichent dans la console de `pnpm dev` ; en production, l'envoi échoue. Ils
+  partent dans la langue de l'interface.
 
 ## Variables d'environnement
 
-| Variable                                             | Rôle                                                                    |
-| ---------------------------------------------------- | ----------------------------------------------------------------------- |
-| `DATABASE_URL`                                       | Neon, connexion **poolée** (hôte `-pooler`), utilisée par l'application |
-| `DIRECT_URL`                                         | Neon, connexion directe (même URL sans `-pooler`), pour les migrations  |
-| `BETTER_AUTH_SECRET`                                 | secret de session (32 caractères minimum)                               |
-| `BETTER_AUTH_URL`, `NEXT_PUBLIC_SITE_URL`            | URL publique du site                                                    |
-| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Upstash Redis (onglet REST API de la base)                              |
-| `PIN_PEPPER`                                         | secret mêlé aux codes PIN avant hachage (32 caractères minimum)         |
-| `RESEND_API_KEY`, `EMAIL_FROM`                       | envoi des e-mails par Resend (facultatif en développement)              |
-| `PAYMENT_PROVIDER`                                   | prestataire de paiement actif (`test` pour l'instant)                   |
-| `PAYMENTS_TEST_SECRET`                               | signature des événements du prestataire de test (32 caractères minimum) |
-| `CRON_SECRET`                                        | jeton des tâches planifiées Vercel Cron (32 caractères minimum)         |
-| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`              | clés Web Push (`npx web-push generate-vapid-keys`)                      |
-| `VAPID_SUBJECT`                                      | contact donné aux services push (`mailto:` ou `https://`)               |
-| `PWA_GATES`                                          | `off` coupe les portes d'entrée (développement, tests ; jamais en prod) |
+| Variable                                               | Rôle                                                                    |
+| ------------------------------------------------------ | ----------------------------------------------------------------------- |
+| `DATABASE_URL`                                         | Neon, connexion **poolée** (hôte `-pooler`), utilisée par l'application |
+| `DIRECT_URL`                                           | Neon, connexion directe (même URL sans `-pooler`), pour les migrations  |
+| `BETTER_AUTH_SECRET`                                   | secret de session (32 caractères minimum)                               |
+| `BETTER_AUTH_URL`, `NEXT_PUBLIC_SITE_URL`              | URL publique du site                                                    |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`   | Upstash Redis (onglet REST API de la base)                              |
+| `PIN_PEPPER`                                           | secret mêlé aux codes PIN avant hachage (32 caractères minimum)         |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | serveur SMTP des e-mails, par Nodemailer (facultatif en développement)  |
+| `EMAIL_FROM`                                           | expéditeur des e-mails, autorisé par ce serveur SMTP                    |
+| `PAYMENT_PROVIDER`                                     | prestataire de paiement actif (`test` pour l'instant)                   |
+| `PAYMENTS_TEST_SECRET`                                 | signature des événements du prestataire de test (32 caractères minimum) |
+| `CRON_SECRET`                                          | jeton des tâches planifiées Vercel Cron (32 caractères minimum)         |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`                | clés Web Push (`npx web-push generate-vapid-keys`)                      |
+| `VAPID_SUBJECT`                                        | contact donné aux services push (`mailto:` ou `https://`)               |
+| `PWA_GATES`                                            | `off` coupe les portes d'entrée (développement, tests ; jamais en prod) |
 
 Pour l'instant, `.env` pointe sur la branche **production** de Neon (une branche de développement viendra plus tard).
 

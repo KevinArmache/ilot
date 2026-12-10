@@ -1,11 +1,29 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { devOutbox, fillTemplate, lastEmailTo, sendAccountEmail, sendEmail } from './email.js';
+import { devOutbox, fillTemplate, lastEmailTo, sendAccountEmail, sendEmail, smtpOptions } from './email.js';
+
+// Nodemailer simulé : aucun test ne se connecte à un vrai serveur SMTP.
+const sendMail = vi.fn();
+const createTransport = vi.fn(() => ({ sendMail }));
+vi.mock('nodemailer', () => ({ createTransport }));
 
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
+  sendMail.mockReset();
+  createTransport.mockClear();
+  delete (/** @type {any} */ (globalThis).__ilotSmtp);
   devOutbox.length = 0;
 });
+
+/** Production avec un serveur SMTP configuré. */
+function stubSmtp() {
+  vi.stubEnv('NODE_ENV', 'production');
+  vi.stubEnv('SMTP_HOST', 'smtp.example.com');
+  vi.stubEnv('SMTP_PORT', '587');
+  vi.stubEnv('SMTP_USER', 'bonjour@example.com');
+  vi.stubEnv('SMTP_PASSWORD', 'mot-de-passe-smtp');
+  vi.stubEnv('EMAIL_FROM', 'Îlot <bonjour@example.com>');
+}
 
 describe('sendEmail', () => {
   it('garde le message dans la boîte d’envoi hors production', async () => {
@@ -14,49 +32,77 @@ describe('sendEmail', () => {
     expect(lastEmailTo('awa@example.com')).toMatchObject({ subject: 'Bonjour', text: 'Texte' });
   });
 
-  it('envoie par Resend en production quand la clé est fournie', async () => {
-    vi.stubEnv('NODE_ENV', 'production');
-    vi.stubEnv('RESEND_API_KEY', 're_test');
-    vi.stubEnv('EMAIL_FROM', 'Îlot <bonjour@example.com>');
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 200 }));
+  it('envoie par SMTP (Nodemailer) en production quand le serveur est configuré', async () => {
+    stubSmtp();
+    sendMail.mockResolvedValue({ messageId: '<1@example.com>' });
     await sendEmail({ to: 'awa@example.com', subject: 'Bonjour', text: 'Texte' });
-    const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe('https://api.resend.com/emails');
-    expect(init?.headers).toMatchObject({ Authorization: 'Bearer re_test' });
-    expect(JSON.parse(String(init?.body))).toEqual({
+    expect(createTransport).toHaveBeenCalledWith(
+      expect.objectContaining({
+        host: 'smtp.example.com',
+        port: 587,
+        secure: false,
+        requireTLS: true,
+        auth: { user: 'bonjour@example.com', pass: 'mot-de-passe-smtp' },
+      }),
+    );
+    expect(sendMail).toHaveBeenCalledWith({
       from: 'Îlot <bonjour@example.com>',
-      to: ['awa@example.com'],
+      to: 'awa@example.com',
       subject: 'Bonjour',
       text: 'Texte',
     });
     expect(devOutbox).toHaveLength(0);
   });
 
-  it('signale une erreur du fournisseur', async () => {
-    vi.stubEnv('NODE_ENV', 'production');
-    vi.stubEnv('RESEND_API_KEY', 're_test');
-    vi.stubEnv('EMAIL_FROM', 'bonjour@example.com');
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 422 }));
-    await expect(sendEmail({ to: 'awa@example.com', subject: 'Bonjour', text: 'Texte' })).rejects.toThrow(/HTTP 422/);
+  it('réutilise la même connexion SMTP d’un envoi à l’autre', async () => {
+    stubSmtp();
+    sendMail.mockResolvedValue({});
+    await sendEmail({ to: 'awa@example.com', subject: 'Un', text: 'Texte' });
+    await sendEmail({ to: 'koffi@example.com', subject: 'Deux', text: 'Texte' });
+    expect(createTransport).toHaveBeenCalledTimes(1);
+    expect(sendMail).toHaveBeenCalledTimes(2);
+  });
+
+  it('signale une erreur du serveur SMTP sans en recopier le détail', async () => {
+    stubSmtp();
+    sendMail.mockRejectedValue(Object.assign(new Error('535 auth failed for mot-de-passe-smtp'), { code: 'EAUTH' }));
+    const failure = sendEmail({ to: 'awa@example.com', subject: 'Bonjour', text: 'Texte' });
+    await expect(failure).rejects.toThrow('Email provider error: EAUTH');
+    await expect(failure).rejects.not.toThrow(/mot-de-passe/);
   });
 
   it('n’envoie jamais de vrai e-mail pendant les tests', async () => {
     vi.spyOn(console, 'info').mockImplementation(() => {});
-    vi.stubEnv('RESEND_API_KEY', 're_test');
+    vi.stubEnv('SMTP_HOST', 'smtp.example.com');
     vi.stubEnv('EMAIL_FROM', 'bonjour@example.com');
-    const fetchMock = vi.spyOn(globalThis, 'fetch');
     await sendEmail({ to: 'awa@example.com', subject: 'Bonjour', text: 'Texte' });
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(createTransport).not.toHaveBeenCalled();
     expect(lastEmailTo('awa@example.com')).toBeTruthy();
   });
 
-  it('refuse d’envoyer en production tant qu’aucun fournisseur n’est branché', async () => {
-    vi.stubEnv('RESEND_API_KEY', '');
+  it('refuse d’envoyer en production tant qu’aucun serveur n’est branché', async () => {
+    vi.stubEnv('SMTP_HOST', '');
     vi.stubEnv('NODE_ENV', 'production');
     await expect(sendEmail({ to: 'awa@example.com', subject: 'Bonjour', text: 'Texte' })).rejects.toThrow(
       /not configured/,
     );
     expect(devOutbox).toHaveLength(0);
+  });
+});
+
+describe('smtpOptions', () => {
+  it('chiffre dès la connexion sur le port 465, exige STARTTLS sinon', () => {
+    expect(smtpOptions({ SMTP_HOST: 'smtp.example.com', SMTP_PORT: '465' })).toMatchObject({
+      port: 465,
+      secure: true,
+      requireTLS: false,
+      auth: undefined,
+    });
+    expect(smtpOptions({ SMTP_HOST: 'smtp.example.com' })).toMatchObject({
+      port: 587,
+      secure: false,
+      requireTLS: true,
+    });
   });
 });
 
