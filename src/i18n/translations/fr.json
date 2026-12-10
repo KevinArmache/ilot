@@ -240,7 +240,8 @@
     "submit": "Valider",
     "pending": "Enregistrement…",
     "closedTitle": "Îlot n'est pas encore ouvert",
-    "closedBody": "Les inscriptions ouvrent pays par pays. Ton compte est bien créé : nous te préviendrons par e-mail.",
+    "closedBody": "Les inscriptions ouvrent pays par pays. Ton compte est bien créé : reviens ici quand Îlot ouvrira dans ton pays.",
+    "closedForPublic": "fermé au public",
     "errors": {
       "generic": "Vérifie les champs signalés.",
       "tooManyAttempts": "Trop d’essais. Réessaie dans une minute.",

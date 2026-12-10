@@ -240,7 +240,8 @@
     "submit": "Confirm",
     "pending": "Saving…",
     "closedTitle": "Îlot is not open yet",
-    "closedBody": "Sign-ups open country by country. Your account is created: we will let you know by email.",
+    "closedBody": "Sign-ups open country by country. Your account is created: come back here once Îlot opens in your country.",
+    "closedForPublic": "closed to the public",
     "errors": {
       "generic": "Check the highlighted fields.",
       "tooManyAttempts": "Too many attempts. Try again in a minute.",

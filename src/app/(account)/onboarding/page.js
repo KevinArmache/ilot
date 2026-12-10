@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { requirePlayer } from '@/lib/dal';
-import { countryName, currencyName, getOpenCountries } from '@/lib/countries';
+import { canAccessAdmin } from '@/lib/access';
+import { countryName, currencyName, getCountries, getOpenCountries } from '@/lib/countries';
 import { getPlayerProfile } from '@/lib/player';
 import { localeNames, locales } from '@/i18n/config';
 import { getLocale } from '@/i18n/server';
@@ -26,9 +27,11 @@ function currencyLabel(code, symbol, locale) {
 
 export default async function OnboardingPage() {
   const session = await requirePlayer();
+  // Un administrateur voit aussi les pays fermés au public, pour essayer le jeu avant l'ouverture.
+  const isAdmin = canAccessAdmin(session.user);
   const [profile, countries, locale] = await Promise.all([
     getPlayerProfile(session.user.id),
-    getOpenCountries(),
+    isAdmin ? getCountries() : getOpenCountries(),
     getLocale(),
   ]);
   if (profile) redirect('/island');
@@ -63,7 +66,9 @@ export default async function OnboardingPage() {
           locale={locale}
           countries={countries.map((country) => ({
             code: country.code,
-            name: countryName(country.code, locale),
+            name: country.isOpen
+              ? countryName(country.code, locale)
+              : `${countryName(country.code, locale)} (${onboarding.closedForPublic})`,
             currencyCode: country.currencyCode,
             currencyLabel: currencyLabel(country.currency.code, country.currency.symbol, locale),
             dialCode: country.dialCode,

@@ -31,6 +31,8 @@ Tout le monde se connecte par **e-mail et mot de passe** (une seule instance Bet
   nom complet, numéro mobile money, code PIN) → `/island`. Un joueur sans profil est renvoyé vers
   `/onboarding`. Niveau KYC 1 = adresse confirmée + nom + numéro mobile money.
 - Pays : tous fermés au départ. Un administrateur les ouvre dans `/admin/countries` (journal d'audit).
+  Un administrateur peut faire son premier réglage dans un pays encore fermé, pour essayer le jeu
+  avant l'ouverture ; les joueurs ne voient que les pays ouverts.
   La monnaie choisie est celle du pays ou le dollar ; la base refuse toute autre combinaison et
   tout numéro qui ne commence pas par l'indicatif du pays.
 - Code PIN : 4 chiffres, haché (HMAC avec `PIN_PEPPER`, puis scrypt), bloqué 15 minutes après

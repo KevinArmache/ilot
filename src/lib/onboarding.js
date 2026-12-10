@@ -42,16 +42,18 @@ export function toInternationalNumber(input, dialCode) {
  *
  * @param {Record<string, unknown>} values
  * @param {CountryOption[]} countries
+ * @param {{ allowClosed?: boolean }} [options] allowClosed : un administrateur peut choisir un
+ *   pays encore fermé au public, pour essayer le jeu avant l'ouverture.
  * @returns {{ ok: true, data: OnboardingInput } | { ok: false, errors: Partial<Record<OnboardingField, OnboardingProblem>> }}
  */
-export function parseOnboarding(values, countries) {
+export function parseOnboarding(values, countries, { allowClosed = false } = {}) {
   const text = (/** @type {string} */ key) => String(values[key] ?? '').trim();
   /** @type {Partial<Record<OnboardingField, OnboardingProblem>>} */
   const errors = {};
 
   const country = countries.find((option) => option.code === text('countryCode'));
   if (!country) errors.countryCode = 'required';
-  else if (!country.isOpen) errors.countryCode = 'closed';
+  else if (!country.isOpen && !allowClosed) errors.countryCode = 'closed';
 
   const currencyCode = text('currencyCode');
   if (country && currencyCode !== country.currencyCode && currencyCode !== 'USD') errors.currencyCode = 'currency';

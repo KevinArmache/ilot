@@ -3,6 +3,7 @@
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { requirePlayer } from '@/lib/dal';
+import { canAccessAdmin } from '@/lib/access';
 import { getCountries } from '@/lib/countries';
 import { parseOnboarding } from '@/lib/onboarding';
 import { completeOnboarding } from '@/lib/player';
@@ -40,7 +41,8 @@ export async function completeOnboardingAction(_previousState, formData) {
   // Le hachage du code PIN est volontairement lent : on limite les envois.
   if (!(await consumeRateLimit('onboardingUser', session.user.id))) return { error: t.errors.tooManyAttempts, values };
 
-  const parsed = parseOnboarding(raw, await getCountries());
+  // Un administrateur peut s'inscrire dans un pays encore fermé, pour essayer le jeu.
+  const parsed = parseOnboarding(raw, await getCountries(), { allowClosed: canAccessAdmin(session.user) });
   if (!parsed.ok) {
     /** @type {OnboardingFormState['fieldErrors']} */
     const fieldErrors = {};

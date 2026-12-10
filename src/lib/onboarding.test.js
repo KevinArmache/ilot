@@ -69,6 +69,18 @@ describe('parseOnboarding', () => {
     });
   });
 
+  it('accepte un pays fermé pour un administrateur, jamais un pays inconnu', () => {
+    const closed = { ...valid, countryCode: 'CI', currencyCode: 'XOF', localNumber: '0701020304' };
+    expect(parseOnboarding(closed, COUNTRIES, { allowClosed: true })).toMatchObject({
+      ok: true,
+      data: { countryCode: 'CI', currencyCode: 'XOF' },
+    });
+    expect(parseOnboarding({ ...valid, countryCode: 'FR' }, COUNTRIES, { allowClosed: true })).toMatchObject({
+      ok: false,
+      errors: { countryCode: 'required' },
+    });
+  });
+
   it('signale chaque champ en défaut', () => {
     const result = parseOnboarding(
       { ...valid, locale: 'de', legalName: 'A', localNumber: '12', pin: '1234', pinConfirmation: '1234' },
