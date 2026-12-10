@@ -57,15 +57,19 @@ export class ProviderUnavailableError extends Error {
 }
 
 /**
- * Le fournisseur de test (aucun argent réel) est refusé sur la production Vercel, quoi qu'il
- * arrive : personne ne doit pouvoir s'y créditer un solde fictif.
+ * Le fournisseur de test (aucun argent réel) ne sert qu'aux parcours automatiques
+ * (`pnpm test:e2e:journey`, qui pose E2E_JOURNEY=1) : jamais en développement ni sur la
+ * production Vercel, pour que personne ne puisse s'y créditer un solde fictif.
  *
  * @param {Record<string, string | undefined>} env
  * @returns {boolean}
  */
 export function isTestProviderAllowed(env) {
   return (
-    env.PAYMENT_PROVIDER === 'test' && env.VERCEL_ENV !== 'production' && (env.PAYMENTS_TEST_SECRET ?? '').length >= 32
+    env.PAYMENT_PROVIDER === 'test' &&
+    env.E2E_JOURNEY === '1' &&
+    env.VERCEL_ENV !== 'production' &&
+    (env.PAYMENTS_TEST_SECRET ?? '').length >= 32
   );
 }
 

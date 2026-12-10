@@ -130,8 +130,8 @@ Règles qui en découlent :
 - **Webhooks** : `POST /api/payments/<prestataire>/webhook`. Un même événement n'est appliqué
   qu'une fois (`paymentEvent`, unique par prestataire et identifiant).
 - **Prestataire de test** (`PAYMENT_PROVIDER=test`) : événements signés en HMAC-SHA256, boutons
-  « simuler » sur l'écran du paiement. Refusé quand `VERCEL_ENV=production`. L'adaptateur SasPay
-  attend sa documentation.
+  « simuler » sur l'écran du paiement. Réservé aux parcours automatiques (`E2E_JOURNEY=1`, posé par
+  `pnpm test:e2e:journey`) : jamais en développement, jamais quand `VERCEL_ENV=production`.
 - **Rapprochement** : Vercel Cron appelle chaque jour `/api/cron/reconcile` (jeton `CRON_SECRET`) :
   relance des paiements en attente, `verifyLedger()`, comptage des paiements à vérifier. Le
   résultat va au journal d'audit et sur le tableau de bord du panel.

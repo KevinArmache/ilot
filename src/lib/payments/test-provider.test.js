@@ -45,13 +45,15 @@ describe('fournisseur de test', () => {
 });
 
 describe('choix du fournisseur', () => {
-  it('le fournisseur de test n’est jamais actif sur la production Vercel', () => {
-    const env = { PAYMENT_PROVIDER: 'test', PAYMENTS_TEST_SECRET: SECRET };
+  it('le fournisseur de test ne sert qu’aux parcours automatiques, jamais sur la production Vercel', () => {
+    const env = { PAYMENT_PROVIDER: 'test', PAYMENTS_TEST_SECRET: SECRET, E2E_JOURNEY: '1' };
     expect(isTestProviderAllowed(env)).toBe(true);
     expect(activeProviderId(env)).toBe('test');
     expect(isTestProviderAllowed({ ...env, VERCEL_ENV: 'production' })).toBe(false);
     expect(activeProviderId({ ...env, VERCEL_ENV: 'production' })).toBeNull();
     expect(activeProviderId({ ...env, VERCEL_ENV: 'preview' })).toBe('test');
+    // En développement (sans E2E_JOURNEY), les paiements ne sont jamais simulés.
+    expect(activeProviderId({ PAYMENT_PROVIDER: 'test', PAYMENTS_TEST_SECRET: SECRET })).toBeNull();
   });
 
   it('sans fournisseur configuré, les paiements sont fermés', () => {
