@@ -1,5 +1,5 @@
 // Génère les icônes d'Îlot à partir du logo (src/lib/brand.js) :
-// icon.svg, favicon.ico (16/32/48), apple-icon.png et les PNG du manifest.
+// icon.svg, favicon.ico (16/32/48), apple-icon.png, les PNG du manifest et le logo des e-mails.
 // Usage : pnpm icons:generate
 import { writeFile } from 'node:fs/promises';
 import { createElement as h } from 'react';
@@ -8,9 +8,9 @@ import { BRAND_COLORS, ISLAND_MARK, islandMarkSvg } from '../src/lib/brand.js';
 
 /**
  * @param {number} size
- * @param {{ padding?: number, radius?: number }} [options]
+ * @param {{ padding?: number, radius?: number, background?: string | null }} [options]
  */
-function islandIcon(size, { padding = 0.12, radius = 0.22 } = {}) {
+function islandIcon(size, { padding = 0.12, radius = 0.22, background = BRAND_COLORS.lagoon } = {}) {
   const inner = Math.round(size * (1 - padding * 2));
   return h(
     'div',
@@ -21,7 +21,7 @@ function islandIcon(size, { padding = 0.12, radius = 0.22 } = {}) {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        background: BRAND_COLORS.lagoon,
+        ...(background ? { background } : {}),
         borderRadius: Math.round(size * radius),
       },
     },
@@ -35,7 +35,7 @@ function islandIcon(size, { padding = 0.12, radius = 0.22 } = {}) {
 
 /**
  * @param {number} size
- * @param {{ padding?: number, radius?: number }} [options]
+ * @param {{ padding?: number, radius?: number, background?: string | null }} [options]
  */
 async function png(size, options) {
   const response = new ImageResponse(islandIcon(size, options), { width: size, height: size });
@@ -77,5 +77,8 @@ await writeFile('src/app/apple-icon.png', await png(180, { padding: 0.14, radius
 await writeFile('public/icon-192.png', await png(192));
 await writeFile('public/icon-512.png', await png(512));
 await writeFile('public/icon-maskable-512.png', await png(512, { padding: 0.24, radius: 0 }));
+// Logo des e-mails : l'île seule sur fond transparent, comme dans l'en-tête du site.
+// Affichée en 48 px, dessinée en 144 px pour rester nette sur les écrans haute densité.
+await writeFile('public/email-logo.png', await png(144, { padding: 0, radius: 0, background: null }));
 
-console.log('Icônes générées : src/app/icon.svg, favicon.ico, apple-icon.png, public/icon-*.png');
+console.log('Icônes générées : src/app/icon.svg, favicon.ico, apple-icon.png, public/icon-*.png, public/email-logo.png');

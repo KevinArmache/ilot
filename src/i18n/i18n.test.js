@@ -45,6 +45,14 @@ describe('fichiers de traduction', () => {
       expect(Object.keys(dictionary.email.notifications).sort()).toEqual(Object.keys(dictionary.push.messages).sort());
     }
   });
+
+  it('après un envoi d’e-mail, l’écran dit de regarder dans les spams', () => {
+    for (const dictionary of [fr, en]) {
+      expect(dictionary.account.spamHint).toMatch(/spam/i);
+      // Une seule mention, sous le message : plus de rappel en double dans le texte de l'inscription.
+      expect(dictionary.account.signUp.done).not.toMatch(/spam|indésirable/i);
+    }
+  });
 });
 
 describe('langues', () => {

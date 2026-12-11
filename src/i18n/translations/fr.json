@@ -64,6 +64,7 @@
   "email": {
     "layout": {
       "linkHelp": "Si le bouton ne s’ouvre pas, copie ce lien dans ton navigateur :",
+      "spamHint": "Cet e-mail était dans tes spams ? Marque-le comme « Non spam » : les prochains arriveront dans ta boîte de réception.",
       "footer": "Tu reçois cet e-mail parce que tu as un compte Îlot."
     },
     "verifyEmail": {
@@ -245,6 +246,7 @@
     "shell": {
       "home": "Îlot, retour à l'accueil"
     },
+    "spamHint": "Tu ne trouves pas l’e-mail ? Regarde dans le dossier Spam (courrier indésirable).",
     "fields": {
       "email": "E-mail",
       "password": "Mot de passe",
@@ -259,7 +261,7 @@
       "lead": "Ton e-mail et un mot de passe suffisent. Le reste se règle juste après.",
       "submit": "Créer mon compte",
       "pending": "Création…",
-      "done": "C'est presque fini. Ouvre l'e-mail envoyé à {email} et touche le lien pour activer ton compte. Pense à regarder dans les courriers indésirables.",
+      "done": "C'est presque fini. Ouvre l'e-mail envoyé à {email} et touche le lien pour activer ton compte.",
       "haveAccount": "Déjà un compte ?",
       "signInLink": "Se connecter"
     },

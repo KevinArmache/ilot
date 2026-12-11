@@ -3,7 +3,7 @@
 // Usage : pnpm email:check            (connexion seulement, rien n'est envoyé)
 //         pnpm email:check moi@exemple.com
 // Le mot de passe SMTP n'est jamais affiché.
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createTransport } from 'nodemailer';
 import { smtpOptions } from '../src/lib/email.js';
 import { renderEmail } from '../src/lib/email-template.js';
@@ -71,10 +71,8 @@ if (to) {
       paragraphs: ['Cet e-mail confirme que l’envoi depuis Îlot fonctionne. Aucune action n’est demandée.'],
       highlight: { label: 'Exemple de montant', value: '10 000 FC' },
       action: { label: 'Ouvrir Îlot', url: `${getSiteUrl()}/` },
-      layout: {
-        linkHelp: 'Si le bouton ne s’ouvre pas, copie ce lien dans ton navigateur :',
-        footer: 'Tu reçois cet e-mail parce que tu as un compte Îlot.',
-      },
+      // Textes communs des vrais e-mails (lien de secours, spams, pied de message).
+      layout: JSON.parse(readFileSync('src/i18n/translations/fr.json', 'utf8')).email.layout,
     });
     const info = await transport.sendMail({ from: EMAIL_FROM, to, subject: 'Îlot : e-mail de test', text, html });
     console.info(`E-mail de test envoyé à ${to} (${info.messageId}).`);

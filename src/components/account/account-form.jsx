@@ -36,18 +36,20 @@ export function AccountForm({ action, fields, hidden = {}, notice, copy }) {
 
   if (state?.done) {
     return (
-      <p role="status" className={noticeClasses}>
-        {state.done}
-      </p>
+      <div role="status" className={noticeClasses}>
+        <p>{state.done}</p>
+        {state.hint ? <p className="mt-2 font-semibold">{state.hint}</p> : null}
+      </div>
     );
   }
 
   return (
     <form action={formAction} className="space-y-5">
       {state?.error ? (
-        <p role="alert" className={alertClasses}>
-          {state.error}
-        </p>
+        <div role="alert" className={alertClasses}>
+          <p>{state.error}</p>
+          {state.hint ? <p className="mt-2 font-semibold">{state.hint}</p> : null}
+        </div>
       ) : notice ? (
         <p role="status" className={noticeClasses}>
           {notice}

@@ -4,7 +4,11 @@ import en from '../i18n/translations/en.json';
 import { escapeHtml, renderEmail } from './email-template.js';
 import { notificationEmail } from './push/messages.js';
 
-const layout = { linkHelp: 'Si le bouton ne s’ouvre pas :', footer: 'Tu as un compte Îlot.' };
+const layout = {
+  linkHelp: 'Si le bouton ne s’ouvre pas :',
+  spamHint: 'Il était dans tes spams ?',
+  footer: 'Tu as un compte Îlot.',
+};
 
 /** @param {Partial<import('./email-template.js').EmailContent>} [content] */
 function render(content = {}) {
@@ -20,12 +24,13 @@ function render(content = {}) {
 }
 
 describe('renderEmail', () => {
-  it('reprend le design system : bouton corail en pilule, carte arrondie, logo du site', () => {
+  it('reprend le design system : bouton corail en pilule, carte arrondie, île du site en logo', () => {
     const { html } = render({ action: { label: 'Confirmer', url: 'https://ilot.example/verify?token=a&b=1' } });
     expect(html).toContain('background:#ff7a59');
     expect(html).toContain('border-radius:999px');
     expect(html).toContain('border-radius:20px');
-    expect(html).toContain('src="https://ilot.example/icon-192.png"');
+    // L'île seule, comme dans l'en-tête du site, et non l'icône d'application où elle est petite.
+    expect(html).toContain('src="https://ilot.example/email-logo.png" width="48" height="48"');
     expect(html).toContain('href="https://ilot.example/verify?token=a&amp;b=1"');
     expect(html).toContain('<html lang="fr">');
   });
@@ -51,6 +56,7 @@ describe('renderEmail', () => {
         'Montant : 10 000 FC',
         'Voir : \nhttps://ilot.example/payments/1',
         'Petite note.',
+        'Il était dans tes spams ?',
         'Tu as un compte Îlot.\nhttps://ilot.example/',
       ].join('\n\n'),
     );
@@ -61,6 +67,13 @@ describe('renderEmail', () => {
     const { html } = render();
     expect(html).not.toContain('#f6e7c8');
     expect(html).not.toContain(layout.linkHelp);
+  });
+
+  it('rappelle dans chaque e-mail de le marquer « Non spam » s’il était dans les spams', () => {
+    const { html, text } = render();
+    expect(html).toContain(layout.spamHint);
+    expect(text).toContain(layout.spamHint);
+    for (const copy of [fr.email.layout, en.email.layout]) expect(copy.spamHint).toMatch(/spam/i);
   });
 });
 

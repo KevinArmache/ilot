@@ -29,7 +29,7 @@ const FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, 
  * @property {{ label: string, value: string, tone?: 'default' | 'alert' } | null} [highlight] montant mis en avant
  * @property {{ label: string, url: string } | null} [action] bouton principal
  * @property {string | null} [note] petite ligne sous le bouton (délai d'un lien, « ignore ce message »)
- * @property {{ linkHelp: string, footer: string }} layout textes communs
+ * @property {{ linkHelp: string, spamHint: string, footer: string }} layout textes communs
  */
 
 /**
@@ -113,8 +113,8 @@ export function renderEmail(content) {
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;">
       <tr><td style="padding:0 4px 20px;">
         <a href="${escapeHtml(home)}" style="text-decoration:none;">
-          <img src="${escapeHtml(safeUrl(`${siteUrl}/icon-192.png`))}" width="40" height="40" alt="" style="vertical-align:middle;border:0;border-radius:12px;">
-          <span style="vertical-align:middle;margin-left:10px;font-size:22px;font-weight:700;color:${COLORS.lagoonDeep};">Îlot</span>
+          <img src="${escapeHtml(safeUrl(`${siteUrl}/email-logo.png`))}" width="48" height="48" alt="" style="display:inline-block;vertical-align:middle;border:0;outline:none;">
+          <span style="vertical-align:middle;margin-left:8px;font-size:26px;line-height:48px;font-weight:700;letter-spacing:-0.3px;color:${COLORS.lagoonDeep};">Îlot</span>
         </a>
       </td></tr>
       <tr><td style="background:#ffffff;border:1px solid ${COLORS.line};border-radius:20px;padding:32px 28px;">
@@ -127,6 +127,7 @@ export function renderEmail(content) {
         </table>
       </td></tr>
       <tr><td style="padding:20px 8px 0;font-size:12px;line-height:1.6;color:${COLORS.mist};text-align:center;">
+        <p style="margin:0 0 12px;">${text(layout.spamHint)}</p>
         ${text(layout.footer)}<br>
         <a href="${escapeHtml(home)}" style="color:${COLORS.lagoon};">${escapeHtml(new URL(home).host)}</a>
       </td></tr>
@@ -144,6 +145,7 @@ export function renderEmail(content) {
     highlight ? `${highlight.label}${colon}${highlight.value}` : null,
     action && actionUrl ? `${action.label}${colon}\n${actionUrl}` : null,
     note,
+    layout.spamHint,
     `${layout.footer}\n${home}`,
   ]
     .filter(Boolean)

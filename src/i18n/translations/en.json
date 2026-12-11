@@ -64,6 +64,7 @@
   "email": {
     "layout": {
       "linkHelp": "If the button does not open, copy this link into your browser:",
+      "spamHint": "Was this email in your spam folder? Mark it as “Not spam” so the next ones reach your inbox.",
       "footer": "You are receiving this email because you have an Îlot account."
     },
     "verifyEmail": {
@@ -245,6 +246,7 @@
     "shell": {
       "home": "Îlot, back to the home page"
     },
+    "spamHint": "Can’t find the email? Look in your Spam folder (junk mail).",
     "fields": {
       "email": "Email",
       "password": "Password",
@@ -259,7 +261,7 @@
       "lead": "Your email and a password are enough. The rest comes right after.",
       "submit": "Create my account",
       "pending": "Creating…",
-      "done": "Almost done. Open the email sent to {email} and tap the link to activate your account. Check your spam folder too.",
+      "done": "Almost done. Open the email sent to {email} and tap the link to activate your account.",
       "haveAccount": "Already have an account?",
       "signInLink": "Sign in"
     },

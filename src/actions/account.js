@@ -15,7 +15,11 @@ import { getTranslations } from '@/i18n/server';
 // Les limites de Better Auth ne s'appliquent pas aux appels serveur `auth.api.*` :
 // chaque action limite donc elle-même les essais (Upstash) avant d'appeler Better Auth.
 
-/** @typedef {{ error?: string, done?: string, values?: Record<string, string> }} AccountFormState */
+/**
+ * `hint` : ligne mise en avant sous le message (où chercher l'e-mail qui vient de partir).
+ *
+ * @typedef {{ error?: string, done?: string, hint?: string, values?: Record<string, string> }} AccountFormState
+ */
 
 // Mêmes bornes que `emailAndPassword` dans src/lib/auth.js.
 const PASSWORD_MIN = 10;
@@ -82,7 +86,7 @@ export async function signUpAction(_previousState, formData) {
     if (code) return { error: t.errors.unavailable, values };
     throw error;
   }
-  return { done: fillTemplate(t.signUp.done, { email: values.email }) };
+  return { done: fillTemplate(t.signUp.done, { email: values.email }), hint: t.spamHint };
 }
 
 /**
@@ -111,7 +115,7 @@ export async function signInAction(_previousState, formData) {
     result = await auth.api.signInEmail({ body: { email: values.email, password: secret }, headers: requestHeaders });
   } catch (error) {
     const code = apiErrorCode(error);
-    if (code === 'EMAIL_NOT_VERIFIED') return { error: t.errors.notVerified, values };
+    if (code === 'EMAIL_NOT_VERIFIED') return { error: t.errors.notVerified, hint: t.spamHint, values };
     if (code === 'BANNED_USER') return { error: t.errors.banned, values };
     if (code) return { error: t.errors.invalidCredentials, values };
     throw error;
@@ -151,7 +155,7 @@ export async function forgotPasswordAction(_previousState, formData) {
     if (apiErrorCode(error)) return { error: t.errors.unavailable, values };
     throw error;
   }
-  return { done: t.forgotPassword.done };
+  return { done: t.forgotPassword.done, hint: t.spamHint };
 }
 
 /**
