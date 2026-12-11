@@ -98,9 +98,14 @@ async function findNetwork(db, { kind, networkCode, profile }) {
  * du jour (un compte en dollars en RDC peut payer en francs : 10,20 $ → 29 070 FC).
  *
  * @param {Db} db
- * @param {{ userId: string, kind: 'DEPOSIT' | 'WITHDRAWAL', amount: bigint, now: Date, networkCode?: string | null, needsNetwork?: boolean }} input
+ * @param {{ userId: string, kind: 'DEPOSIT' | 'WITHDRAWAL', amount: bigint, now: Date, networkCode?: string | null, needsNetwork?: boolean, withNetwork?: boolean }} input
+ *   withNetwork : false quand le joueur choisit son opérateur sur la page du fournisseur ; le
+ *   paiement se fait alors dans la monnaie du pays
  */
-async function prepare(db, { userId, kind, amount, now, networkCode = null, needsNetwork = false }) {
+async function prepare(
+  db,
+  { userId, kind, amount, now, networkCode = null, needsNetwork = false, withNetwork = true },
+) {
   const profile = await db.playerProfile.findUnique({
     where: { userId },
     select: {
@@ -114,7 +119,7 @@ async function prepare(db, { userId, kind, amount, now, networkCode = null, need
     },
   });
   if (!profile) throw new PaymentError('no_profile');
-  const network = await findNetwork(db, { kind, networkCode, profile });
+  const network = withNetwork ? await findNetwork(db, { kind, networkCode, profile }) : null;
   if (needsNetwork && !network) throw new PaymentError('network_unavailable');
   const payCode = network?.currencyCode ?? profile.country.currencyCode;
   const [fees, limits, account, payUnit] = await Promise.all([
@@ -168,13 +173,16 @@ export async function createDeposit(
 ) {
   const existing = await findByIdempotencyKey(db, userId, idempotencyKey);
   if (existing) return existing;
+  // Page de paiement du fournisseur : le joueur y choisit son opérateur, Îlot n'en envoie pas.
+  const hosted = provider.hostedCollection === true;
   const { profile, quote, pay, network } = await prepare(db, {
     userId,
     kind: 'DEPOSIT',
     amount,
     now,
-    networkCode,
-    needsNetwork: provider.needsNetwork === true,
+    networkCode: hosted ? null : networkCode,
+    needsNetwork: provider.needsNetwork === true && !hosted,
+    withNetwork: !hosted,
   });
   const expiresAt = new Date(now.getTime() + (await getDepositExpiryMinutes({ at: now, db })) * 60_000);
   let payment;
@@ -313,7 +321,7 @@ async function providerRequest(db, payment, otp) {
       : null,
     db.playerProfile.findUniqueOrThrow({
       where: { userId: payment.userId },
-      select: { legalName: true, user: { select: { email: true } } },
+      select: { legalName: true, countryCode: true, user: { select: { email: true } } },
     }),
     db.currency.findUniqueOrThrow({ where: { code: payment.payCurrency }, select: { decimals: true } }),
   ]);
@@ -324,6 +332,8 @@ async function providerRequest(db, payment, otp) {
     decimals: currency.decimals,
     phoneNumber: payment.mobileMoneyNumber,
     network,
+    countryCode: profile.countryCode,
+    expiresAt: payment.kind === 'DEPOSIT' ? payment.expiresAt : undefined,
     customer: { email: profile.user.email, legalName: profile.legalName },
     ...(otp ? { otp } : {}),
   };
@@ -484,8 +494,17 @@ export async function applyProviderEvent(providerId, event, { db = prisma } = {}
 
       // Verrou du paiement : deux notifications simultanées sont traitées l'une après l'autre.
       /** @type {{ id: string }[]} */
-      const rows = await tx.$queryRaw`
+      let rows = await tx.$queryRaw`
         SELECT "id" FROM "payment" WHERE "provider" = ${providerId} AND "providerRef" = ${event.providerRef} FOR UPDATE`;
+      // Dépôt payé sur la page du fournisseur : la transaction a sa propre référence, le paiement
+      // se retrouve par son identifiant Îlot (métadonnées de la session).
+      if (!rows.length && event.paymentId) {
+        rows = await tx.$queryRaw`
+          SELECT "id" FROM "payment"
+          WHERE "id" = ${event.paymentId} AND "provider" = ${providerId} AND "kind" = 'DEPOSIT'
+            AND "providerRef" LIKE 'checkout:%'
+          FOR UPDATE`;
+      }
       const payment = rows[0] ? await tx.payment.findUniqueOrThrow({ where: { id: rows[0].id } }) : null;
       const outcome = payment ? await transition(tx, payment, event) : 'review';
       await tx.paymentEvent.create({

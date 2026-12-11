@@ -1,4 +1,5 @@
-// Envoi des e-mails de compte (confirmation de l'adresse, nouveau mot de passe).
+// Envoi des e-mails (confirmation de l'adresse, nouveau mot de passe, dépôts, retraits,
+// coffre-fort), mis en page par src/lib/email-template.js, avec leur version texte.
 // - Avec SMTP_HOST et EMAIL_FROM : envoi par Nodemailer, sur le serveur SMTP de la boîte
 //   d'envoi (port 465 chiffré dès la connexion, sinon STARTTLS obligatoire).
 // - Sinon, hors production : message écrit dans la console et gardé dans une boîte d'envoi
@@ -9,7 +10,7 @@
 
 const OUTBOX_LIMIT = 50;
 
-/** @typedef {{ to: string, subject: string, text: string, sentAt: Date }} EmailMessage */
+/** @typedef {{ to: string, subject: string, text: string, html?: string, sentAt: Date }} EmailMessage */
 /** @typedef {'verifyEmail' | 'resetPassword'} AccountEmailKind */
 
 const globalForEmail =
@@ -57,15 +58,24 @@ function smtpTransport() {
 }
 
 /**
- * @param {{ to: string, subject: string, text: string }} message
+ * Vrai si un envoi peut aboutir : serveur SMTP réglé, ou boîte d'envoi hors production.
+ *
+ * @param {Record<string, string | undefined>} [env]
+ */
+export function emailConfigured(env = process.env) {
+  return Boolean(env.SMTP_HOST && env.EMAIL_FROM) || env.NODE_ENV !== 'production';
+}
+
+/**
+ * @param {{ to: string, subject: string, text: string, html?: string }} message
  * @returns {Promise<void>}
  */
-export async function sendEmail({ to, subject, text }) {
+export async function sendEmail({ to, subject, text, html }) {
   const from = process.env.EMAIL_FROM;
   if (process.env.SMTP_HOST && from && process.env.NODE_ENV !== 'test') {
     const transport = await smtpTransport();
     try {
-      await transport.sendMail({ from, to, subject, text });
+      await transport.sendMail({ from, to, subject, text, ...(html ? { html } : {}) });
     } catch (error) {
       // Message court : jamais le mot de passe SMTP ni le contenu de l'e-mail dans les journaux.
       throw new Error(
@@ -77,7 +87,7 @@ export async function sendEmail({ to, subject, text }) {
   if (process.env.NODE_ENV === 'production') {
     throw new Error('Email provider is not configured');
   }
-  devOutbox.push({ to, subject, text, sentAt: new Date() });
+  devOutbox.push({ to, subject, text, ...(html ? { html } : {}), sentAt: new Date() });
   if (devOutbox.length > OUTBOX_LIMIT) devOutbox.shift();
   console.info(`[email:dev] ${to} <- ${subject}\n${text}`);
 }
@@ -129,7 +139,23 @@ async function emailLocale() {
  */
 export async function sendAccountEmail(kind, to, url) {
   // Import dynamique : ce module est aussi lu par le CLI Better Auth, qui n'a pas besoin des traductions.
-  const { loadTranslations } = await import('../i18n/translations.js');
-  const t = (await loadTranslations(await emailLocale())).email[kind];
-  await sendEmail({ to, subject: t.subject, text: fillTemplate(t.text, { url }) });
+  const [{ loadTranslations }, { renderEmail }, { getSiteUrl }] = await Promise.all([
+    import('../i18n/translations.js'),
+    import('./email-template.js'),
+    import('./site.js'),
+  ]);
+  const locale = await emailLocale();
+  const { email } = await loadTranslations(locale);
+  const t = email[kind];
+  const { html, text } = renderEmail({
+    lang: locale,
+    siteUrl: getSiteUrl(),
+    preheader: t.preheader,
+    title: t.title,
+    paragraphs: [t.intro],
+    action: { label: t.button, url },
+    note: t.note,
+    layout: email.layout,
+  });
+  await sendEmail({ to, subject: t.subject, text, html });
 }

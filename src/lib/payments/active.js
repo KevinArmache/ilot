@@ -3,6 +3,7 @@ import { activeProviderId } from './provider.js';
 import { createTestProvider } from './test-provider.js';
 import { createSaspayProvider } from './saspay-provider.js';
 import { getSaspayClient } from '../saspay/config.js';
+import { getSiteUrl } from '../site.js';
 
 // Fournisseur de paiement actif, d'après les variables d'environnement.
 
@@ -22,6 +23,8 @@ export function getActiveProvider(env = process.env) {
       client,
       webhookSecret: env.SASPAY_WEBHOOK_SECRET ?? '',
       payouts: env.SASPAY_PAYOUTS !== 'off',
+      // Dépôts sur la page de paiement de SasPay ; le joueur revient ensuite sur son paiement.
+      returnUrl: (paymentId) => `${getSiteUrl()}/payments/${paymentId}`,
     });
   }
   return null;

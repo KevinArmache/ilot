@@ -6,6 +6,8 @@
 import { existsSync } from 'node:fs';
 import { createTransport } from 'nodemailer';
 import { smtpOptions } from '../src/lib/email.js';
+import { renderEmail } from '../src/lib/email-template.js';
+import { getSiteUrl } from '../src/lib/site.js';
 
 if (existsSync('.env')) process.loadEnvFile('.env');
 
@@ -60,12 +62,21 @@ try {
 
 if (to) {
   try {
-    const info = await transport.sendMail({
-      from: EMAIL_FROM,
-      to,
-      subject: 'Îlot : e-mail de test',
-      text: 'Cet e-mail confirme que l’envoi depuis Îlot fonctionne. Aucune action n’est demandée.',
+    // Même mise en page que les vrais e-mails : on voit le rendu dans la messagerie.
+    const { html, text } = renderEmail({
+      lang: 'fr',
+      siteUrl: getSiteUrl(),
+      preheader: 'L’envoi depuis Îlot fonctionne.',
+      title: 'E-mail de test',
+      paragraphs: ['Cet e-mail confirme que l’envoi depuis Îlot fonctionne. Aucune action n’est demandée.'],
+      highlight: { label: 'Exemple de montant', value: '10 000 FC' },
+      action: { label: 'Ouvrir Îlot', url: `${getSiteUrl()}/` },
+      layout: {
+        linkHelp: 'Si le bouton ne s’ouvre pas, copie ce lien dans ton navigateur :',
+        footer: 'Tu reçois cet e-mail parce que tu as un compte Îlot.',
+      },
     });
+    const info = await transport.sendMail({ from: EMAIL_FROM, to, subject: 'Îlot : e-mail de test', text, html });
     console.info(`E-mail de test envoyé à ${to} (${info.messageId}).`);
   } catch (error) {
     console.error(`Envoi refusé, ${explain(error)}`);

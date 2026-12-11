@@ -24,6 +24,7 @@ export function paymentFormCopy(t, screen) {
     operatorFee: t.summary.operatorFee,
     network: t.network.label,
     networkHint: t.network.hint,
+    networkMismatch: t.network.mismatch,
     otp: t.otp.label,
     otpHint: t.otp.hint,
     operatorFees: t.summary.operatorFees,

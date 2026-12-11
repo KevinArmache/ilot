@@ -36,10 +36,13 @@ describe('fichiers de traduction', () => {
     }
   });
 
-  it('les e-mails de compte contiennent le lien', () => {
+  it('chaque e-mail a un bouton, et chaque notification a son e-mail', () => {
     for (const dictionary of [fr, en]) {
-      expect(dictionary.email.verifyEmail.text).toContain('{url}');
-      expect(dictionary.email.resetPassword.text).toContain('{url}');
+      expect(dictionary.email.verifyEmail.button).toBeTruthy();
+      expect(dictionary.email.resetPassword.button).toBeTruthy();
+      // Le lien est ajouté par la mise en page, jamais écrit dans le texte.
+      expect(JSON.stringify(dictionary.email)).not.toContain('{url}');
+      expect(Object.keys(dictionary.email.notifications).sort()).toEqual(Object.keys(dictionary.push.messages).sort());
     }
   });
 });

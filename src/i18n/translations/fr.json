@@ -62,13 +62,62 @@
     "back": "Retour à l'accueil"
   },
   "email": {
+    "layout": {
+      "linkHelp": "Si le bouton ne s’ouvre pas, copie ce lien dans ton navigateur :",
+      "footer": "Tu reçois cet e-mail parce que tu as un compte Îlot."
+    },
     "verifyEmail": {
       "subject": "Confirme ton adresse e-mail",
-      "text": "Bienvenue sur Îlot.\n\nPour activer ton compte, ouvre ce lien :\n{url}\n\nLe lien expire dans 24 heures. Si tu n'as pas créé de compte, ignore ce message."
+      "preheader": "Un clic pour activer ton compte Îlot.",
+      "title": "Bienvenue sur Îlot",
+      "intro": "Confirme ton adresse e-mail pour activer ton compte et commencer à faire grandir ton île.",
+      "button": "Confirmer mon adresse",
+      "note": "Le lien expire dans 24 heures. Si tu n’as pas créé de compte, ignore ce message."
     },
     "resetPassword": {
       "subject": "Choisis un nouveau mot de passe",
-      "text": "Tu as demandé un nouveau mot de passe pour ton compte Îlot.\n\nOuvre ce lien pour le choisir :\n{url}\n\nLe lien expire dans 30 minutes. Si tu n'as rien demandé, ignore ce message : ton mot de passe actuel reste valable."
+      "preheader": "Le lien pour choisir un nouveau mot de passe Îlot.",
+      "title": "Nouveau mot de passe",
+      "intro": "Tu as demandé un nouveau mot de passe pour ton compte Îlot.",
+      "button": "Choisir un mot de passe",
+      "note": "Le lien expire dans 30 minutes. Si tu n’as rien demandé, ignore ce message : ton mot de passe actuel reste valable."
+    },
+    "notifications": {
+      "deposit.succeeded": {
+        "subject": "Dépôt reçu : {amount}",
+        "title": "Ton dépôt est arrivé",
+        "intro": "{amount} sont arrivés sur ton île. Ton épargne grandit.",
+        "label": "Montant épargné",
+        "button": "Voir mon île"
+      },
+      "withdrawal.succeeded": {
+        "subject": "Retrait envoyé : {amount}",
+        "title": "Ton retrait est parti",
+        "intro": "{amount} sont partis vers ton mobile money.",
+        "label": "Montant envoyé",
+        "button": "Voir le retrait"
+      },
+      "withdrawal.failed": {
+        "subject": "Retrait non abouti",
+        "title": "Ton retrait n’a pas abouti",
+        "intro": "L’opérateur n’a pas pu envoyer l’argent. {amount} sont revenus sur ton solde : rien n’est perdu.",
+        "label": "Montant revenu sur ton solde",
+        "button": "Voir le retrait"
+      },
+      "vault.released": {
+        "subject": "Ton coffre-fort s’est ouvert",
+        "title": "Ton coffre-fort s’est ouvert",
+        "intro": "Ton blocage est arrivé à sa date : {amount} sont de nouveau disponibles.",
+        "label": "Montant débloqué",
+        "button": "Voir mon coffre-fort"
+      },
+      "vault.emergency_executed": {
+        "subject": "Déblocage d’urgence effectué",
+        "title": "Déblocage d’urgence effectué",
+        "intro": "{amount} sont disponibles sur ton solde. Des frais de {fee} ont été retenus.",
+        "label": "Montant disponible",
+        "button": "Voir mon coffre-fort"
+      }
     }
   },
   "admin": {
@@ -408,6 +457,7 @@
       "metaTitle": "Déposer",
       "title": "Déposer",
       "lead": "Le paiement part du numéro {number}. Tu le valides ensuite sur ton téléphone.",
+      "leadHosted": "Tu choisis ensuite ton opérateur mobile money et tu valides le paiement sur la page sécurisée de SasPay.",
       "amount": "Montant à épargner",
       "amountHint": "C’est la somme qui arrivera sur ton île.",
       "submit": "Continuer",
@@ -440,7 +490,8 @@
     },
     "network": {
       "label": "Opérateur mobile money",
-      "hint": "Celui de ton numéro. Il est proposé de nouveau la prochaine fois."
+      "hint": "Celui de ton numéro. Il est proposé de nouveau la prochaine fois.",
+      "mismatch": "Ton numéro est un numéro {operator}. Avec un autre opérateur, le paiement sera refusé."
     },
     "otp": {
       "label": "Code de paiement",
@@ -452,7 +503,7 @@
       "withdrawalTitle": "Ton retrait",
       "deposit": {
         "CREATED": "Demande en préparation…",
-        "PENDING": "En attente de ta validation sur le téléphone",
+        "PENDING": "En attente de ta validation du paiement",
         "SUCCEEDED": "Dépôt réussi : ton île a reçu l’argent.",
         "FAILED": "Le dépôt n’a pas abouti. Aucun montant n’a été crédité.",
         "EXPIRED": "Le délai est dépassé. Si tu as validé quand même, ton dépôt sera crédité dès la confirmation.",
@@ -472,8 +523,8 @@
       "date": "Date",
       "simulateSuccess": "Simuler : paiement validé",
       "simulateFailure": "Simuler : paiement refusé",
-      "checkout": "Valider chez l’opérateur",
-      "checkoutLead": "Ton opérateur te demande de valider le paiement sur sa page."
+      "checkout": "Ouvrir la page de paiement",
+      "checkoutLead": "Termine le paiement sur la page sécurisée de SasPay : choisis ton opérateur, puis valide avec ton numéro. Cette page se met à jour toute seule ensuite."
     },
     "errors": {
       "closed": "Les dépôts et les retraits sont momentanément indisponibles. Réessaie dans quelques minutes.",

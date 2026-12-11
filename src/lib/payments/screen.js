@@ -6,6 +6,7 @@ import { getFeeConfig, getPaymentLimits } from '../settings.js';
 import { getRatedCurrency } from '../rates/service.js';
 import { getActiveProvider } from './active.js';
 import { settlePlayerVault } from '../vault/settle.js';
+import { networkFamily, operatorOfNumber, proposedNetwork } from './operators.js';
 
 // Données communes des écrans Déposer et Retirer.
 
@@ -87,17 +88,23 @@ export async function loadPaymentScreen(kind) {
       limits: null,
       units: {},
       networks: [],
+      hosted: false,
       defaultNetwork: null,
       idempotencyKey: '',
     };
   }
+  // Dépôt sur la page de paiement du fournisseur : l'opérateur se choisit là-bas.
+  const hosted = kind === 'DEPOSIT' && provider.hostedCollection === true;
   const [fees, limits, units, networks] = await Promise.all([
     getFeeConfig(),
     getPaymentLimits(profile.currencyCode),
     loadUnits(profile),
-    loadNetworks(kind, profile),
+    hosted ? [] : loadNetworks(kind, profile),
   ]);
-  const remembered = networks.find((network) => network.code === profile.networkCode);
+  // Opérateur du numéro (d'après son préfixe) : proposé d'office, et signalé si le joueur en
+  // choisit un autre, que SasPay refuserait.
+  const operator = operatorOfNumber(profile.mobileMoneyNumber, profile.country);
+  const operatorNetwork = operator ? networks.find((network) => networkFamily(network.code) === operator) : null;
   return {
     session,
     profile,
@@ -106,7 +113,13 @@ export async function loadPaymentScreen(kind) {
     limits,
     units,
     networks,
-    defaultNetwork: (remembered ?? networks[0])?.code ?? null,
+    hosted,
+    defaultNetwork:
+      proposedNetwork(networks, { operator, remembered: profile.networkCode, accountCurrency: profile.currencyCode })
+        ?.code ?? null,
+    numberOperator: operatorNetwork
+      ? { family: /** @type {string} */ (operator), name: operatorNetwork.name.replace(/s*(.*)$/, '') }
+      : null,
     // Clé du formulaire : un double envoi ne crée qu'un paiement.
     idempotencyKey: randomUUID(),
   };

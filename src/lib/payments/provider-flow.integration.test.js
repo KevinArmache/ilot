@@ -186,3 +186,64 @@ describe('fournisseur avec opérateur', () => {
     });
   });
 });
+
+describe('dépôt sur la page de paiement du fournisseur', () => {
+  it('aucun opérateur envoyé, pays et délai transmis ; la notification retrouve le paiement par son identifiant', async () => {
+    await withPlayer(0n, async (tx, userId) => {
+      // Un ancien opérateur mémorisé n'est pas envoyé : le joueur choisit sur la page.
+      await tx.playerProfile.update({ where: { userId }, data: { networkCode: 'afrimoney_cd' } });
+      const provider = {
+        ...scripted([{ providerRef: 'checkout:cs_1', checkoutUrl: 'https://pay.saspay.me/checkout/1' }]),
+        hostedCollection: true,
+      };
+      const payment = await createDeposit(
+        { userId, amount: 10_000n, idempotencyKey: randomUUID(), provider },
+        { db: tx },
+      );
+      expect(payment).toMatchObject({
+        status: 'PENDING',
+        providerRef: 'checkout:cs_1',
+        checkoutUrl: 'https://pay.saspay.me/checkout/1',
+        network: null,
+        payCurrency: 'CDF',
+        payAmount: 10_200n,
+      });
+      expect(provider.calls[0]).toMatchObject({ network: null, countryCode: 'CD', expiresAt: payment.expiresAt });
+
+      // La transaction de SasPay a sa propre référence.
+      const paid = {
+        eventId: 'txn_7:transaction.success',
+        providerRef: 'txn_7',
+        paymentId: payment.id,
+        status: /** @type {const} */ ('succeeded'),
+        amount: '10200.00',
+        currency: 'CDF',
+        payload: {},
+      };
+      expect(await applyProviderEvent('test', paid, { db: tx })).toEqual({ outcome: 'applied', paymentId: payment.id });
+      expect((await getBalances(tx, userId, 'CDF')).available).toBe(10_000n);
+    });
+  });
+
+  it('l’identifiant Îlot seul ne retrouve jamais un paiement qui n’est pas passé par la page', async () => {
+    await withPlayer(0n, async (tx, userId) => {
+      const provider = scripted([{ providerRef: 'sp_9' }]);
+      const payment = await createDeposit(
+        { userId, amount: 10_000n, idempotencyKey: randomUUID(), provider, networkCode: 'vodacom_cd' },
+        { db: tx },
+      );
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const forged = {
+        eventId: 'txn_8:transaction.success',
+        providerRef: 'txn_8',
+        paymentId: payment.id,
+        status: /** @type {const} */ ('succeeded'),
+        amount: '10200.00',
+        currency: 'CDF',
+        payload: {},
+      };
+      expect(await applyProviderEvent('test', forged, { db: tx })).toEqual({ outcome: 'review', paymentId: null });
+      expect((await getBalances(tx, userId, 'CDF')).available).toBe(0n);
+    });
+  });
+});

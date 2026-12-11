@@ -10,6 +10,7 @@ import { parseMoneyInput } from '@/lib/money-input';
 import { checkPaymentLimit, payAmountOf, paymentQuote } from '@/lib/payments/quote';
 import { paymentSummaryLines } from '@/lib/payments/summary';
 import { estimateOperatorFee } from '@/lib/payments/operator-fees';
+import { networkFamily } from '@/lib/payments/operators';
 import { intlLocales } from '@/i18n/config';
 
 /**
@@ -31,6 +32,7 @@ import { intlLocales } from '@/i18n/config';
  * @property {string} operatorFees
  * @property {string} network
  * @property {string} networkHint
+ * @property {string} networkMismatch « {operator} » : opérateur du numéro
  * @property {string} otp
  * @property {string} otpHint
  * @property {string} submit
@@ -53,6 +55,7 @@ import { intlLocales } from '@/i18n/config';
  *   payCurrency: string,
  *   networks: import('@/lib/payments/screen').NetworkOption[],
  *   defaultNetwork: string | null,
+ *   numberOperator?: { family: string, name: string } | null,
  *   idempotencyKey: string,
  *   maxAmount?: bigint,
  *   copy: PaymentFormCopy,
@@ -70,6 +73,7 @@ export function PaymentForm({
   payCurrency,
   networks,
   defaultNetwork,
+  numberOperator = null,
   idempotencyKey,
   maxAmount,
   copy,
@@ -95,6 +99,11 @@ export function PaymentForm({
   // francs avec Orange Congo, en dollars avec Orange Congo (USD). Montant réel au taux du jour ;
   // le serveur refait le calcul à l'envoi avec le taux en vigueur.
   const network = networks.find((option) => option.code === networkCode) ?? null;
+  // Opérateur choisi différent de celui du numéro : SasPay refuserait le paiement.
+  const wrongOperator =
+    numberOperator && network && networkFamily(network.code) !== numberOperator.family
+      ? copy.networkMismatch.replace('{operator}', numberOperator.name)
+      : null;
   const account = units[currency.code] ?? { ...currency, rate: 0n };
   const pay = units[network?.currencyCode ?? payCurrency] ?? account;
   const payAmount = quote ? payAmountOf(quote.providerAmount, account, pay) : 0n;
@@ -139,14 +148,15 @@ export function PaymentForm({
       <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
 
       {networks.length > 0 ? (
-        <FormField inputId={`${id}-network`} label={copy.network} hint={copy.networkHint}>
+        <FormField inputId={`${id}-network`} label={copy.network} hint={copy.networkHint} error={wrongOperator}>
           <select
             id={`${id}-network`}
             name="network"
             required
             value={networkCode}
             onChange={(event) => setNetworkCode(event.target.value)}
-            aria-describedby={describedBy(`${id}-network`, { hint: copy.networkHint })}
+            aria-invalid={wrongOperator ? true : undefined}
+            aria-describedby={describedBy(`${id}-network`, { hint: copy.networkHint, error: wrongOperator })}
             className={fieldClasses}
           >
             {networks.map((option) => (

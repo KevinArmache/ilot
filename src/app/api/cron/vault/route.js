@@ -1,5 +1,6 @@
 import { refuseUnlessCron } from '@/lib/cron';
 import { drainNotifications } from '@/lib/push/deliver';
+import { drainNotificationEmails } from '@/lib/push/email';
 import { settleVault } from '@/lib/vault/service';
 
 // Coffre-fort, chaque nuit (vercel.json, 0 h 05 UTC : minuit est passé dans tous les fuseaux
@@ -20,5 +21,6 @@ export async function GET(request) {
     if (result.released + result.executed + result.failed < 200 || result.failed > 0) break;
   }
   const notifications = await drainNotifications();
-  return Response.json({ ...total, notifications });
+  const emails = await drainNotificationEmails();
+  return Response.json({ ...total, notifications, emails });
 }

@@ -5,14 +5,18 @@ import { SaspayError } from '../saspay/client.js';
 import { ProviderRequestError, WebhookNotConfiguredError, WebhookSignatureError } from './provider.js';
 
 // Fournisseur SasPay (https://docs.saspay.me), argent réel.
-// - Dépôt : POST /payments/softpay/ (le mobile money du joueur reçoit une demande à valider,
-//   ou SasPay donne une page de l'opérateur, checkout_url, pour Wave et Orange).
+// - Dépôt : page de paiement hébergée par SasPay, POST /checkout-sessions/ : le joueur y choisit
+//   son opérateur et y valide avec son numéro, puis revient sur la page du paiement d'Îlot.
+//   SasPay exige l'opérateur dans tout autre dépôt et ne le déduit pas du numéro : un mauvais
+//   choix était refusé (no_route_available). Avec un opérateur donné, POST /payments/softpay/
+//   reste possible (demande sur le téléphone, ou page de l'opérateur pour Wave et Orange).
 // - Retrait : POST /payouts/initialize/ (adresse IP du serveur sur la liste blanche de SasPay).
 // - Statut : GET /payments/{id}/verify/ et /payouts/{id}/verify/.
 // - Notifications : HMAC-SHA256 de « horodatage.corps » avec le secret du webhook, en hexadécimal
 //   dans X-Webhook-Signature ; X-Webhook-Timestamp à 5 minutes près.
 // L'identifiant Îlot du paiement sert de clé d'idempotence : redemander la même opération
-// après une coupure ne crée jamais un second paiement.
+// après une coupure ne crée jamais un second paiement. Les sessions de paiement ne la prennent
+// pas : une session en double reste impayée et expire, aucun argent ne bouge sans le joueur.
 
 export const SASPAY_SIGNATURE_HEADER = 'x-webhook-signature';
 export const SASPAY_TIMESTAMP_HEADER = 'x-webhook-timestamp';
@@ -20,6 +24,13 @@ const TOLERANCE_SECONDS = 5 * 60;
 
 /** @type {Record<string, import('./provider.js').ProviderStatus>} */
 const STATUSES = { PENDING: 'pending', SUCCESS: 'succeeded', FAILED: 'failed', CANCELLED: 'failed' };
+
+/** @type {Record<string, import('./provider.js').ProviderStatus>} */
+const CHECKOUT_STATUSES = { PENDING: 'pending', PAID: 'succeeded', EXPIRED: 'failed', CANCELLED: 'failed' };
+
+/** Référence Îlot d'une session de paiement hébergée (et non d'une transaction). */
+const CHECKOUT_PREFIX = 'checkout:';
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** @type {Record<string, import('./provider.js').ProviderStatus>} */
 const TRANSACTION_EVENTS = {
@@ -116,22 +127,65 @@ function commonBody(request) {
 }
 
 /**
+ * Session de paiement hébergée : montant, client (numéro proposé d'office), pays présélectionné,
+ * retour vers la page du paiement d'Îlot.
+ *
+ * @param {import('../saspay/client.js').SaspayClient} client
+ * @param {import('./provider.js').PaymentRequest} request
+ * @param {string} returnUrl
+ * @returns {Promise<import('./provider.js').ProviderStart>}
+ */
+async function createCheckout(client, request, returnUrl) {
+  const body = {
+    amount: saspayAmount(request.amount, request.decimals),
+    currency: request.currency,
+    country: request.countryCode,
+    customer_email: request.customer.email,
+    customer_name: request.customer.legalName.slice(0, 100),
+    customer_phone: request.phoneNumber,
+    description: 'Îlot',
+    return_url: returnUrl,
+    metadata: { paymentId: request.paymentId },
+    // Les frais de l'opérateur s'ajoutent au montant payé, comme pour les autres dépôts.
+    fee_charge_mode: 'ADD_ON',
+    ...(request.expiresAt ? { expires_at: request.expiresAt.toISOString() } : {}),
+  };
+  let data;
+  try {
+    data = await client.post('/checkout-sessions/', body);
+  } catch (error) {
+    throw requestError(error, 'checkout');
+  }
+  const checkoutUrl = checkoutUrlOf(data?.checkout_url);
+  // Session créée sans page lisible : on en redemandera une (celle-ci expirera impayée).
+  if (!checkoutUrl) {
+    throw new ProviderRequestError('SasPay checkout: no checkout_url', { code: 'invalid_response', ambiguous: true });
+  }
+  return { providerRef: `${CHECKOUT_PREFIX}${idOf(data, 'checkout')}`, checkoutUrl };
+}
+
+/**
  * @param {{
  *   client: import('../saspay/client.js').SaspayClient,
  *   webhookSecret?: string,
  *   payouts?: boolean,
+ *   returnUrl?: (paymentId: string) => string,
  * }} options
+ *   returnUrl : page du paiement d'Îlot où SasPay renvoie le joueur ; sans elle, les dépôts
+ *   passent par softpay avec l'opérateur choisi dans Îlot
  * @returns {import('./provider.js').PaymentProvider}
  */
-export function createSaspayProvider({ client, webhookSecret = '', payouts = false }) {
+export function createSaspayProvider({ client, webhookSecret = '', payouts = false, returnUrl }) {
   return {
     id: 'saspay',
     supportsPayouts: payouts,
     // Le bac à sable de SasPay ne déplace aucun argent réel : l'écran le dit.
     isTest: client.env === 'sandbox',
     needsNetwork: true,
+    hostedCollection: Boolean(returnUrl),
 
     async createCollection(request) {
+      if (!request.network && returnUrl) return createCheckout(client, request, returnUrl(request.paymentId));
       const body = {
         ...commonBody(request),
         network: request.network?.code,
@@ -164,6 +218,20 @@ export function createSaspayProvider({ client, webhookSecret = '', payouts = fal
     },
 
     async getStatus({ providerRef, kind }) {
+      if (providerRef.startsWith(CHECKOUT_PREFIX)) {
+        const id = providerRef.slice(CHECKOUT_PREFIX.length);
+        let session;
+        try {
+          session = await client.get(`/checkout-sessions/${encodeURIComponent(id)}/`);
+        } catch (error) {
+          console.warn(`[payments] saspay checkout ${id}: ${error instanceof Error ? error.message : error}`);
+          return null;
+        }
+        const status = CHECKOUT_STATUSES[String(session?.status ?? '').toUpperCase()];
+        const amount = session?.amount;
+        if (!status || (typeof amount !== 'string' && typeof amount !== 'number')) return null;
+        return { status, amount: String(amount), currency: String(session?.currency ?? '') };
+      }
       const path = `/${kind === 'DEPOSIT' ? 'payments' : 'payouts'}/${encodeURIComponent(providerRef)}/verify/`;
       let data;
       try {
@@ -200,7 +268,9 @@ export function createSaspayProvider({ client, webhookSecret = '', payouts = fal
       // Règlements, transferts entre portefeuilles, essai depuis le tableau de bord : rien à faire.
       if (!status) return null;
       const data = transactionSchema.parse(envelope.data);
+      const paymentId = /** @type {any} */ (data).metadata?.paymentId;
       return {
+        ...(typeof paymentId === 'string' && UUID_PATTERN.test(paymentId) ? { paymentId } : {}),
         eventId: `${data.id}:${envelope.event}`,
         providerRef: data.id,
         status,

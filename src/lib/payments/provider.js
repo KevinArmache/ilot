@@ -18,6 +18,8 @@
  *   texte décimal tel que le fournisseur l'écrit (« 2500.00 »), lu avec les décimales de la monnaie
  * @property {string} currency
  * @property {string} [reason] motif d'un échec
+ * @property {string} [paymentId] identifiant Îlot lu dans la notification (métadonnées), pour
+ *   retrouver un dépôt payé sur la page du fournisseur, dont la transaction porte une autre référence
  * @property {unknown} payload notification brute, gardée telle quelle
  */
 
@@ -28,7 +30,10 @@
  * @property {string} currency
  * @property {number} decimals décimales de la monnaie
  * @property {string} phoneNumber numéro mobile money (E.164)
- * @property {{ code: string, providerCountry: string } | null} network opérateur choisi
+ * @property {{ code: string, providerCountry: string } | null} network opérateur choisi (aucun :
+ *   le joueur le choisit sur la page de paiement du fournisseur)
+ * @property {string} countryCode pays du joueur (ISO 3166-1 alpha-2)
+ * @property {Date} [expiresAt] fin du délai de paiement
  * @property {{ email: string, legalName: string }} customer
  * @property {string} [otp] code à usage unique obtenu sur le téléphone avant le dépôt
  */
@@ -45,6 +50,8 @@
  * @property {boolean} supportsPayouts retraits possibles par ce fournisseur
  * @property {boolean} isTest aucun argent réel : l'écran le dit clairement
  * @property {boolean} [needsNetwork] l'opérateur mobile money doit être choisi (SasPay)
+ * @property {boolean} [hostedCollection] dépôt sur la page de paiement du fournisseur : le joueur y
+ *   choisit son opérateur et y valide, Îlot n'envoie pas d'opérateur
  * @property {(request: PaymentRequest) => Promise<ProviderStart>} createCollection dépôt
  * @property {(request: PaymentRequest) => Promise<ProviderStart>} createPayout retrait
  * @property {(payment: { providerRef: string, kind: 'DEPOSIT' | 'WITHDRAWAL' }) => Promise<{ status: ProviderStatus, amount: bigint | string, currency: string } | null>} getStatus null : inconnu

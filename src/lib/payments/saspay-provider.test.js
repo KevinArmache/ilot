@@ -1,7 +1,12 @@
 import { createHmac } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import { SaspayError } from '../saspay/client.js';
-import { activeProviderId, ProviderRequestError, WebhookNotConfiguredError, WebhookSignatureError } from './provider.js';
+import {
+  activeProviderId,
+  ProviderRequestError,
+  WebhookNotConfiguredError,
+  WebhookSignatureError,
+} from './provider.js';
 import { createSaspayProvider, saspayAmount } from './saspay-provider.js';
 
 const SECRET = 'whsec_0123456789abcdef0123456789abcdef';
@@ -26,6 +31,7 @@ const request = {
   decimals: 0,
   phoneNumber: '+243812345678',
   network: { code: 'orange_cd', providerCountry: 'CD' },
+  countryCode: 'CD',
   customer: { email: 'joueur@example.com', legalName: 'Mbuyi Kalala Tshibanda' },
 };
 
@@ -242,5 +248,88 @@ describe('fournisseur SasPay', () => {
     expect(() => unsigned.parseWebhook({ headers: signed(success), body: success, now: NOW })).toThrow(
       WebhookNotConfiguredError,
     );
+  });
+
+  it('dépôt sur la page SasPay : session sans opérateur, retour vers le paiement d’Îlot', async () => {
+    const client = fakeClient({
+      post: vi.fn(async () => ({ id: 'cs_1', status: 'PENDING', checkout_url: 'https://pay.saspay.me/checkout/abc' })),
+    });
+    const provider = createSaspayProvider({
+      client,
+      webhookSecret: SECRET,
+      returnUrl: (id) => `https://ilot.example/payments/${id}`,
+    });
+    expect(provider.hostedCollection).toBe(true);
+    expect(createSaspayProvider({ client }).hostedCollection).toBe(false);
+    const expiresAt = new Date('2026-12-10T12:30:00Z');
+    await expect(provider.createCollection({ ...request, network: null, expiresAt })).resolves.toEqual({
+      providerRef: 'checkout:cs_1',
+      checkoutUrl: 'https://pay.saspay.me/checkout/abc',
+    });
+    expect(client.post).toHaveBeenCalledWith('/checkout-sessions/', {
+      amount: '20400.00',
+      currency: 'CDF',
+      country: 'CD',
+      customer_email: 'joueur@example.com',
+      customer_name: 'Mbuyi Kalala Tshibanda',
+      customer_phone: '+243812345678',
+      description: 'Îlot',
+      return_url: `https://ilot.example/payments/${request.paymentId}`,
+      metadata: { paymentId: request.paymentId },
+      fee_charge_mode: 'ADD_ON',
+      expires_at: '2026-12-10T12:30:00.000Z',
+    });
+    // Avec un opérateur choisi dans Îlot, le dépôt reste un softpay.
+    await provider.createCollection(request);
+    expect(client.post).toHaveBeenLastCalledWith('/payments/softpay/', expect.anything(), expect.anything());
+  });
+
+  it('session sans page lisible : pas de réponse claire, on en redemandera une', async () => {
+    const provider = createSaspayProvider({
+      client: fakeClient({ post: vi.fn(async () => ({ id: 'cs_2', checkout_url: 'http://pay.example/x' })) }),
+      returnUrl: () => 'https://ilot.example/payments/x',
+    });
+    await expect(provider.createCollection({ ...request, network: null })).rejects.toMatchObject({
+      ambiguous: true,
+      code: 'invalid_response',
+    });
+  });
+
+  it('statut d’une session : payée, expirée, annulée, en attente', async () => {
+    /** @type {Record<string, unknown>} */
+    let session = { id: 'cs_1', status: 'PAID', amount: '20400.00', currency: 'CDF' };
+    const client = fakeClient({ get: vi.fn(async () => session) });
+    const provider = createSaspayProvider({ client, returnUrl: () => 'https://ilot.example/payments/x' });
+    await expect(provider.getStatus({ providerRef: 'checkout:cs_1', kind: 'DEPOSIT' })).resolves.toEqual({
+      status: 'succeeded',
+      amount: '20400.00',
+      currency: 'CDF',
+    });
+    expect(client.get).toHaveBeenCalledWith('/checkout-sessions/cs_1/');
+    for (const [status, expected] of [
+      ['EXPIRED', 'failed'],
+      ['CANCELLED', 'failed'],
+      ['PENDING', 'pending'],
+    ]) {
+      session = { ...session, status };
+      await expect(provider.getStatus({ providerRef: 'checkout:cs_1', kind: 'DEPOSIT' })).resolves.toMatchObject({
+        status: expected,
+      });
+    }
+  });
+
+  it('notification d’un dépôt payé sur la page : l’identifiant Îlot vient des métadonnées', () => {
+    const provider = createSaspayProvider({ client: fakeClient(), webhookSecret: SECRET });
+    const paymentId = '7d3f7c1e-1111-4222-8333-444455556666';
+    const paid = JSON.stringify({
+      event: 'transaction.success',
+      data: { id: 'txn_9', amount: '20400.00', currency: 'CDF', metadata: { paymentId } },
+    });
+    expect(provider.parseWebhook({ headers: signed(paid), body: paid, now: NOW })).toMatchObject({
+      providerRef: 'txn_9',
+      paymentId,
+    });
+    const odd = paid.replace(paymentId, 'pas-un-identifiant');
+    expect(provider.parseWebhook({ headers: signed(odd), body: odd, now: NOW })).not.toHaveProperty('paymentId');
   });
 });

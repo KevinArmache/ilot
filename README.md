@@ -44,7 +44,14 @@ Tout le monde se connecte par **e-mail et mot de passe** (une seule instance Bet
 - E-mails : envoyés par **Nodemailer** sur le serveur SMTP de la boîte d'envoi quand `SMTP_HOST` et
   `EMAIL_FROM` sont renseignés (port 465 chiffré dès la connexion, sinon STARTTLS exigé). Sinon, en
   développement, ils s'affichent dans la console de `pnpm dev` ; en production, l'envoi échoue. Ils
-  partent dans la langue de l'interface.
+  partent dans la langue de l'interface (ou celle du profil pour les notifications).
+  - Mise en page commune (`src/lib/email-template.js`) : couleurs du site, carte arrondie, bouton
+    corail, montant mis en avant ; HTML en tableaux et styles en ligne, plus une version texte.
+  - E-mails envoyés : confirmation de l'adresse, nouveau mot de passe, et chaque notification
+    (dépôt reçu, retrait envoyé ou revenu sur le solde, coffre-fort ouvert, déblocage d'urgence).
+    Les notifications partent par e-mail (`src/lib/push/email.js`) à côté des appareils, avec leur
+    propre état (`emailStatus`) : envoi juste après l'opération, puis nouvel essai par les tâches
+    planifiées (5 essais au plus). Jamais vers une adresse non confirmée.
   - Avec **Gmail** : `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465`, `SMTP_USER` = l'adresse Gmail
     complète, `SMTP_PASSWORD` = un **mot de passe d'application** (compte Google > Sécurité,
     validation en deux étapes obligatoire ; les espaces affichés par Google sont retirés),

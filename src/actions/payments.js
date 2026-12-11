@@ -68,8 +68,9 @@ function paymentErrorMessage(error, errors, money) {
  * Commun aux deux formulaires : joueur, fournisseur, montant, limite de débit.
  *
  * @param {FormData} formData
+ * @param {'DEPOSIT' | 'WITHDRAWAL'} kind
  */
-async function readPaymentForm(formData) {
+async function readPaymentForm(formData, kind) {
   const { session, profile } = await requireProfile();
   const locale = await getLocale();
   const t = (await loadTranslations(locale)).payments;
@@ -88,7 +89,9 @@ async function readPaymentForm(formData) {
   const amount = parseMoneyInput(values.amount, profile.currency.decimals);
   if (!error && amount === null) error = t.errors.amount;
   if (!error && !(await consumeRateLimit('paymentUser', session.user.id))) error = t.errors.tooManyAttempts;
-  if (!error && provider?.needsNetwork && !networkCode) error = t.errors.networkUnavailable;
+  // Dépôt sur la page de paiement du fournisseur : l'opérateur se choisit là-bas.
+  const hosted = kind === 'DEPOSIT' && provider?.hostedCollection === true;
+  if (!error && provider?.needsNetwork && !hosted && !networkCode) error = t.errors.networkUnavailable;
   return { session, profile, t, money, values, networkCode, idempotencyKey, provider, amount, error };
 }
 
@@ -100,28 +103,29 @@ async function readPaymentForm(formData) {
  * @returns {Promise<PaymentFormState>}
  */
 export async function startDepositAction(_previousState, formData) {
-  const form = await readPaymentForm(formData);
+  const form = await readPaymentForm(formData, 'DEPOSIT');
   if (form.error || !form.provider || form.amount === null)
     return { error: form.error ?? undefined, values: form.values };
   // Code à usage unique (Orange Côte d'Ivoire, Burkina…) : jamais renvoyé dans le formulaire.
   const otp = String(formData.get('otp') ?? '').trim();
   if (otp && !OTP_PATTERN.test(otp)) return { error: form.t.errors.otp, values: form.values };
-  let paymentId;
+  let payment;
   try {
-    ({ id: paymentId } = await createDeposit({
+    payment = await createDeposit({
       userId: form.session.user.id,
       amount: form.amount,
       idempotencyKey: form.idempotencyKey,
       provider: form.provider,
       networkCode: form.networkCode,
       otp: otp || null,
-    }));
+    });
   } catch (error) {
     const message = paymentErrorMessage(error, form.t.errors, form.money);
     if (message) return { error: message, values: form.values };
     throw error;
   }
-  redirect(`/payments/${paymentId}`);
+  // Page de paiement de SasPay (opérateur et validation), qui renvoie ensuite sur le paiement.
+  redirect(payment.status === 'PENDING' && payment.checkoutUrl ? payment.checkoutUrl : `/payments/${payment.id}`);
 }
 
 /**
@@ -132,7 +136,7 @@ export async function startDepositAction(_previousState, formData) {
  * @returns {Promise<PaymentFormState>}
  */
 export async function startWithdrawalAction(_previousState, formData) {
-  const form = await readPaymentForm(formData);
+  const form = await readPaymentForm(formData, 'WITHDRAWAL');
   if (form.error || !form.provider || form.amount === null)
     return { error: form.error ?? undefined, values: form.values };
 

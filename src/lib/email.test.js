@@ -1,5 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { devOutbox, fillTemplate, lastEmailTo, sendAccountEmail, sendEmail, smtpOptions } from './email.js';
+import {
+  devOutbox,
+  emailConfigured,
+  fillTemplate,
+  lastEmailTo,
+  sendAccountEmail,
+  sendEmail,
+  smtpOptions,
+} from './email.js';
 
 // Nodemailer simulé : aucun test ne se connecte à un vrai serveur SMTP.
 const sendMail = vi.fn();
@@ -126,7 +134,27 @@ describe('sendAccountEmail', () => {
     const message = lastEmailTo('koffi@example.com');
     expect(message?.subject).toBeTruthy();
     expect(message?.text).toContain(url);
-    expect(message?.text).not.toContain('{url}');
+    expect(message?.text).not.toMatch(/{w+}/);
+    // Version mise en page : le lien est dans le bouton corail, avec l'esperluette échappée.
+    expect(message?.html).toContain(`href="${url}"`);
+    expect(message?.html).toContain('#ff7a59');
+  });
+
+  it('joint la version mise en page à l’envoi SMTP', async () => {
+    stubSmtp();
+    sendMail.mockResolvedValue({});
+    await sendAccountEmail('resetPassword', 'koffi@example.com', 'https://ilot.example/reset-password?token=x');
+    expect(sendMail).toHaveBeenCalledWith(
+      expect.objectContaining({ to: 'koffi@example.com', html: expect.stringContaining('<!DOCTYPE html>') }),
+    );
+  });
+});
+
+describe('emailConfigured', () => {
+  it('exige un serveur SMTP en production, jamais ailleurs', () => {
+    expect(emailConfigured({ NODE_ENV: 'production' })).toBe(false);
+    expect(emailConfigured({ NODE_ENV: 'production', SMTP_HOST: 'smtp.gmail.com', EMAIL_FROM: 'a@b.c' })).toBe(true);
+    expect(emailConfigured({ NODE_ENV: 'development' })).toBe(true);
   });
 });
 

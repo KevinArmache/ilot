@@ -34,6 +34,10 @@ const playwright = spawn(
       NEXT_PUBLIC_SITE_URL: `http://localhost:${APP_PORT}`,
       E2E_JOURNEY: '1',
       PAYMENT_PROVIDER: 'test',
+      // Jamais de vrai e-mail vers les adresses du parcours (@ilot.test) : une variable déjà
+      // définie, même vide, n'est pas remplacée par celle du fichier .env.
+      SMTP_HOST: '',
+      EMAIL_FROM: '',
     },
     stdio: 'inherit',
   },

@@ -20,7 +20,10 @@ export default async function DepositPage() {
   return (
     <PaymentScreen
       title={t.deposit.title}
-      lead={t.deposit.lead.replace('{number}', screen.profile.mobileMoneyNumber)}
+      lead={(screen.hosted ? t.deposit.leadHosted : t.deposit.lead).replace(
+        '{number}',
+        screen.profile.mobileMoneyNumber,
+      )}
       backLabel={t.backToIsland}
       testMode={screen.provider.isTest ? t.testMode : null}
     >
@@ -34,6 +37,7 @@ export default async function DepositPage() {
         payCurrency={screen.profile.country.currencyCode}
         networks={screen.networks}
         defaultNetwork={screen.defaultNetwork}
+        numberOperator={screen.numberOperator}
         idempotencyKey={screen.idempotencyKey}
         copy={paymentFormCopy(t, 'deposit')}
       />

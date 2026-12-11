@@ -747,24 +747,31 @@ enum NotificationStatus {
 /// File des notifications : écrite dans la même transaction que l'opération (dépôt, retrait,
 /// fin de blocage), puis envoyée à tous les appareils du joueur. Sert aussi d'historique.
 model Notification {
-  id        BigInt             @id @default(autoincrement())
-  userId    String
-  user      User               @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  id             BigInt             @id @default(autoincrement())
+  userId         String
+  user           User               @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Restrict)
   /// Par exemple deposit.succeeded, vault.released
-  kind      String
+  kind           String
   /// Valeurs du message (montants en texte, monnaie, lien)
-  data      Json               @default("{}")
-  status    NotificationStatus @default(PENDING)
-  attempts  Int                @default(0)
+  data           Json               @default("{}")
+  status         NotificationStatus @default(PENDING)
+  attempts       Int                @default(0)
   /// Prise en charge par un envoi (une autre ne la reprend qu'après 5 minutes)
-  claimedAt DateTime?
+  claimedAt      DateTime?
   /// Appareils atteints
-  delivered Int                @default(0)
-  error     String?
-  createdAt DateTime           @default(now())
-  sentAt    DateTime?
+  delivered      Int                @default(0)
+  error          String?
+  createdAt      DateTime           @default(now())
+  sentAt         DateTime?
+  /// Envoi par e-mail, indépendant des appareils (src/lib/push/email.js)
+  emailStatus    NotificationStatus @default(PENDING)
+  emailAttempts  Int                @default(0)
+  emailClaimedAt DateTime?
+  emailSentAt    DateTime?
+  emailError     String?
 
   @@index([status, createdAt])
+  @@index([emailStatus, createdAt])
   @@index([userId, createdAt(sort: Desc)])
   @@map("notification")
 }
