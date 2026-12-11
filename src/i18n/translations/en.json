@@ -142,6 +142,7 @@
     },
     "panel": {
       "label": "admin",
+      "toIsland": "Back to my island",
       "signOut": "Sign out",
       "dashboard": {
         "metaTitle": "Dashboard",

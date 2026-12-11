@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import Link from 'next/link';
 import { requireAdmin } from '@/lib/dal';
 import { signOutAction } from '@/actions/admin';
 import { loadTranslations } from '@/i18n/translations';
@@ -46,9 +47,19 @@ export default async function PanelLayout({ children }) {
               { href: '/admin/rates', label: t.admin.panel.nav.rates },
             ]}
           />
-          <Suspense fallback={<p className="text-xs text-mist">…</p>}>
-            <AdminUser />
-          </Suspense>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3 lg:flex-col lg:items-start">
+            {/* L'administrateur est aussi joueur : il retrouve son île sans se déconnecter. */}
+            <Link
+              href="/island"
+              className="inline-flex min-h-10 items-center gap-2 rounded-full border border-lagoon/30 bg-white px-4 text-sm font-semibold text-lagoon-deep transition-colors hover:border-lagoon"
+            >
+              <span aria-hidden="true">←</span>
+              {t.admin.panel.toIsland}
+            </Link>
+            <Suspense fallback={<p className="text-xs text-mist">…</p>}>
+              <AdminUser />
+            </Suspense>
+          </div>
         </div>
       </aside>
       <main className="min-w-0 px-5 py-8 sm:px-8 lg:px-12 lg:py-12">{children}</main>
