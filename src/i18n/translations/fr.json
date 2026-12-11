@@ -195,6 +195,7 @@
         "review": "À vérifier ({count})",
         "empty": "Aucun paiement.",
         "toReview": "à vérifier",
+        "cancelled": "annulé par le joueur",
         "deposit": "Dépôt",
         "withdrawal": "Retrait",
         "columns": {
@@ -362,7 +363,7 @@
     "balanceTitle": "Ton épargne",
     "available": "Disponible",
     "locked": "Bloqué",
-    "nextMilestone": "Plus que {amount} avant ton prochain palier.",
+    "nextMilestone": "Encore {amount} pour le prochain palier",
     "house": "Ta maison",
     "houseLevels": {
       "cabin": "Cabane",
@@ -377,9 +378,9 @@
     "paymentsPaused": "Paiements momentanément indisponibles",
     "signOut": "Se déconnecter",
     "record": "Record",
-    "withdraw": "Retirer de l’argent",
+    "withdraw": "Retirer",
     "history": {
-      "title": "Derniers mouvements",
+      "pending": "{count} en attente",
       "deposit": "Dépôt",
       "withdrawal": "Retrait",
       "status": {
@@ -388,7 +389,8 @@
         "SUCCEEDED": "réussi",
         "FAILED": "échoué",
         "EXPIRED": "expiré",
-        "REVERSED": "annulé"
+        "REVERSED": "annulé",
+        "CANCELLED": "annulé"
       }
     },
     "help": "Aide",
@@ -399,9 +401,7 @@
       "emergency": "Déblocage d’urgence prévu le {date}",
       "open": "Ouvrir le coffre-fort"
     },
-    "block": "Bloquer",
     "menu": "Menu",
-    "details": "Mon épargne",
     "houseHint": "Ta maison monte d’un niveau à chaque grand palier.",
     "scene": {
       "loading": "Ton île se prépare…",
@@ -509,7 +509,8 @@
         "SUCCEEDED": "Dépôt réussi : ton île a reçu l’argent.",
         "FAILED": "Le dépôt n’a pas abouti. Aucun montant n’a été crédité.",
         "EXPIRED": "Le délai est dépassé. Si tu as validé quand même, ton dépôt sera crédité dès la confirmation.",
-        "REVERSED": "Ce dépôt a été annulé."
+        "REVERSED": "Ce dépôt a été annulé.",
+        "CANCELLED": "Tu as annulé ce dépôt. Si tu l’avais déjà validé sur ton téléphone, il sera quand même crédité dès la confirmation."
       },
       "withdrawal": {
         "CREATED": "Demande en préparation…",
@@ -517,7 +518,8 @@
         "SUCCEEDED": "Retrait réussi : l’argent a été envoyé.",
         "FAILED": "Le retrait n’a pas abouti. Le montant est revenu sur ton solde.",
         "EXPIRED": "Retrait expiré.",
-        "REVERSED": "Ce retrait a été annulé."
+        "REVERSED": "Ce retrait a été annulé.",
+        "CANCELLED": "Ce retrait a été annulé."
       },
       "confirmOnPhone": "Un message de ton opérateur arrive sur le {number}. Valide le paiement avec ton code mobile money. Cette page se met à jour toute seule.",
       "review": "Notre équipe vérifie ce paiement. Tu n’as rien à faire.",
@@ -526,7 +528,40 @@
       "simulateSuccess": "Simuler : paiement validé",
       "simulateFailure": "Simuler : paiement refusé",
       "checkout": "Ouvrir la page de paiement",
-      "checkoutLead": "Termine le paiement sur la page sécurisée de SasPay : choisis ton opérateur, puis valide avec ton numéro. Cette page se met à jour toute seule ensuite."
+      "checkoutLead": "Termine le paiement sur la page sécurisée de SasPay : choisis ton opérateur, puis valide avec ton numéro. Cette page se met à jour toute seule ensuite.",
+      "allMovements": "Tous mes mouvements",
+      "withdrawalNoCancel": "Un retrait déjà envoyé à l’opérateur ne peut plus être annulé. S’il n’aboutit pas, le montant revient tout seul sur ton solde."
+    },
+    "cancel": {
+      "button": "Annuler ce dépôt",
+      "short": "Annuler",
+      "confirmTitle": "Annuler ce dépôt ?",
+      "confirmLead": "Rien n’a été prélevé. Si tu l’as déjà validé sur ton téléphone, il sera quand même crédité.",
+      "confirm": "Oui, annuler",
+      "keep": "Non, garder",
+      "pending": "Annulation…",
+      "cancelled": "Dépôt annulé. Tu peux en faire un nouveau quand tu veux.",
+      "settled": "L’opérateur venait de répondre pour ce dépôt : il n’a pas été annulé. Son statut est à jour.",
+      "refused": "Ce paiement ne peut plus être annulé."
+    },
+    "history": {
+      "metaTitle": "Mes mouvements",
+      "title": "Mes mouvements",
+      "lead": "Tous tes dépôts et tes retraits, du plus récent au plus ancien.",
+      "open": "En attente",
+      "openLead": "Ces demandes attendent encore l’opérateur mobile money.",
+      "continue": "Continuer",
+      "follow": "Suivre",
+      "filters": "Filtrer les mouvements",
+      "all": "Tout",
+      "deposits": "Dépôts",
+      "withdrawals": "Retraits",
+      "empty": "Aucun mouvement pour le moment. Ton premier dépôt fera pousser ton île.",
+      "emptyFilter": "Rien à afficher ici.",
+      "newer": "Plus récents",
+      "older": "Plus anciens",
+      "pages": "Pages des mouvements",
+      "deposit": "Déposer"
     },
     "errors": {
       "closed": "Les dépôts et les retraits sont momentanément indisponibles. Réessaie dans quelques minutes.",

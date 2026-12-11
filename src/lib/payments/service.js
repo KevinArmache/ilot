@@ -12,6 +12,7 @@ import { queueNotification } from '../push/queue.js';
 import { getRatedCurrency } from '../rates/service.js';
 import { fromDecimalString } from '../money-format.js';
 import { ProviderRequestError } from './provider.js';
+import { CANCELLED_BY_PLAYER } from './status.js';
 
 // Paiements mobile money : machine à états, notifications des fournisseurs, écritures au ledger.
 //
@@ -22,7 +23,8 @@ import { ProviderRequestError } from './provider.js';
 // - un montant ou une monnaie qui ne correspond pas n'est jamais crédité : le paiement est
 //   signalé pour vérification (needsReview) ;
 // - un retrait met son montant de côté dès la demande ; il n'est rendu que sur un échec
-//   confirmé, jamais sur un simple silence du fournisseur (l'argent est peut-être parti).
+//   confirmé, jamais sur un simple silence du fournisseur (l'argent est peut-être parti) ;
+// - le joueur peut annuler un dépôt pas encore payé, jamais un retrait.
 
 /** @typedef {import('@prisma/client').Prisma.TransactionClient} Tx */
 /** @typedef {import('@prisma/client').PrismaClient | Tx} Db */
@@ -614,23 +616,9 @@ export async function refreshPayment(paymentId, { provider, db = prisma, now = n
   }
 
   if (payment.status === 'PENDING' && payment.providerRef) {
-    const status = await provider.getStatus({ providerRef: payment.providerRef, kind: payment.kind });
-    if (status && status.status !== 'pending') {
-      const { outcome } = await applyProviderEvent(
-        provider.id,
-        {
-          eventId: `poll:${status.status}:${payment.providerRef}`,
-          providerRef: payment.providerRef,
-          status: status.status,
-          amount: status.amount,
-          currency: status.currency,
-          payload: { source: 'getStatus', status: status.status, amount: String(status.amount) },
-        },
-        { db },
-      );
-      if (outcome === 'applied') return 'applied';
-      if (outcome === 'review') return 'review';
-    }
+    const outcome = await pollProvider(db, payment, provider);
+    if (outcome === 'applied') return 'applied';
+    if (outcome === 'review') return 'review';
   }
 
   if (payment.expiresAt > now || !['CREATED', 'PENDING'].includes(payment.status)) return 'unchanged';
@@ -647,6 +635,79 @@ export async function refreshPayment(paymentId, { provider, db = prisma, now = n
   }
   if (!payment.needsReview) await db.payment.update({ where: { id: payment.id }, data: { needsReview: true } });
   return 'review';
+}
+
+/**
+ * Demande son statut au fournisseur pour un paiement en attente et applique une réponse
+ * définitive comme une notification (même règles de montant et de monnaie).
+ *
+ * @param {Db} db
+ * @param {Payment} payment
+ * @param {PaymentProvider} provider
+ * @returns {Promise<EventOutcome | null>} null : toujours en attente chez le fournisseur
+ */
+async function pollProvider(db, payment, provider) {
+  if (!payment.providerRef) return null;
+  const status = await provider.getStatus({ providerRef: payment.providerRef, kind: payment.kind });
+  if (!status || status.status === 'pending') return null;
+  const { outcome } = await applyProviderEvent(
+    provider.id,
+    {
+      eventId: `poll:${status.status}:${payment.providerRef}`,
+      providerRef: payment.providerRef,
+      status: status.status,
+      amount: status.amount,
+      currency: status.currency,
+      payload: { source: 'getStatus', status: status.status, amount: String(status.amount) },
+    },
+    { db },
+  );
+  return outcome;
+}
+
+/**
+ * Annulation par le joueur d'un dépôt pas encore payé. Le fournisseur est d'abord interrogé : un
+ * dépôt déjà payé est crédité, jamais annulé. Le dépôt annulé se ferme comme un dépôt expiré :
+ * s'il est payé quand même plus tard (page de paiement restée ouverte), la confirmation le
+ * crédite. Un retrait ne s'annule pas : sa demande est peut-être déjà chez l'opérateur.
+ *
+ * @param {string} paymentId
+ * @param {{ userId: string, provider: PaymentProvider | null, db?: Db, now?: Date }} options
+ * @returns {Promise<'cancelled' | 'settled' | 'refused'>} settled : le fournisseur a répondu avant
+ */
+export async function cancelDeposit(paymentId, { userId, provider, db = prisma, now = new Date() }) {
+  const payment = await db.payment.findFirst({ where: { id: paymentId, userId } });
+  if (!payment || payment.kind !== 'DEPOSIT' || payment.needsReview || !['CREATED', 'PENDING'].includes(payment.status))
+    return 'refused';
+
+  if (payment.status === 'PENDING' && provider?.id === payment.provider) {
+    try {
+      await pollProvider(db, payment, provider);
+    } catch (error) {
+      // Sans réponse, l'annulation reste sûre : une confirmation tardive crédite toujours.
+      const message = error instanceof Error ? error.message : String(error);
+      console.warn(`[payments] no status from ${provider.id} before cancelling ${payment.id}: ${message}`);
+    }
+  }
+
+  return inTransaction(db, async (tx) => {
+    // Verrou : une notification arrivée pendant l'annulation passe avant ou après, jamais en même temps.
+    await tx.$queryRaw`SELECT "id" FROM "payment" WHERE "id" = ${payment.id} FOR UPDATE`;
+    const current = await tx.payment.findUniqueOrThrow({ where: { id: payment.id } });
+    if (current.needsReview) return 'refused';
+    if (current.status === 'CREATED') {
+      await failPayment(tx, current, CANCELLED_BY_PLAYER);
+      return 'cancelled';
+    }
+    if (current.status === 'PENDING') {
+      await tx.payment.update({
+        where: { id: current.id },
+        data: { status: 'EXPIRED', failureReason: CANCELLED_BY_PLAYER, completedAt: now },
+      });
+      return 'cancelled';
+    }
+    return 'settled';
+  });
 }
 
 /**

@@ -64,3 +64,17 @@ export function remainingToNext(record, total, threshold, earned = 0n) {
   const next = ((earned > reached ? earned : reached) + 1n) * threshold;
   return next - total;
 }
+
+/**
+ * Avancée vers le prochain palier, de 0 à 100 (barre de l'écran de l'île) : la part du dernier
+ * seuil déjà parcourue. Après un retrait, s'il manque plus d'un seuil, la barre est vide.
+ *
+ * @param {bigint} remaining résultat de remainingToNext
+ * @param {bigint} threshold
+ * @returns {number}
+ */
+export function milestoneProgress(remaining, threshold) {
+  if (threshold <= 0n || remaining >= threshold) return 0;
+  if (remaining <= 0n) return 100;
+  return Number(((threshold - remaining) * 100n) / threshold);
+}

@@ -260,7 +260,7 @@ export function IslandGame({
       </div>
 
       {/* Bas de l'écran : poser, déplacer, panneaux */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-[calc(8.5rem+env(safe-area-inset-bottom))] z-20 flex justify-center px-4">
+      <div className="pointer-events-none absolute inset-x-0 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] z-20 flex justify-center px-4">
         {placing ? (
           <section
             aria-live="polite"

@@ -46,7 +46,7 @@ test('un joueur règle son compte, dépose, retire, puis bloque', async ({ page 
   // Dépôt de 10 000 FC, frais ajoutés : 10 200 FC payés.
   await deposit(page, '10000', /10\s200\sFC/);
   await expect(page.getByText(/^10\s000\sFC$/).first()).toBeVisible();
-  await expect(page.getByText(/Plus que\s/)).toContainText('avant ton prochain palier');
+  await expect(page.getByText(/^Encore\s/)).toContainText('pour le prochain palier');
 
   // Premier petit palier franchi : un élément gagné, posé sur l'île.
   await page.getByRole('button', { name: 'Placer un élément (1)' }).click();
@@ -57,7 +57,7 @@ test('un joueur règle son compte, dépose, retire, puis bloque', async ({ page 
   await expectNoOverflow(page);
 
   // Retrait de 5 000 FC confirmé par le code PIN : 5 100 FC débités.
-  await page.getByRole('link', { name: 'Retirer de l’argent' }).click();
+  await page.getByRole('link', { name: 'Retirer', exact: true }).click();
   await expect(page).toHaveURL(/\/withdraw$/);
   await page.getByLabel('Montant à recevoir').fill('5000');
   await expect(page.getByText(/5\s100\sFC/)).toBeVisible();
@@ -72,11 +72,34 @@ test('un joueur règle son compte, dépose, retire, puis bloque', async ({ page 
 
   await page.getByRole('link', { name: 'Retour à mon île' }).first().click();
   await expect(page.getByText(/^4\s900\sFC$/).first()).toBeVisible();
-  // Le record ne baisse pas après un retrait.
-  await expect(page.getByText(/^10\s000\sFC$/).first()).toBeVisible();
   await expectNoOverflow(page);
+  // Un dépôt commencé puis abandonné : le joueur l'annule, rien n'est crédité.
+  await page.getByRole('link', { name: 'Déposer' }).click();
+  await expect(page).toHaveURL(/\/deposit$/);
+  await visible(page.getByLabel('Montant à épargner')).fill('5000');
+  await visible(page.getByRole('button', { name: 'Continuer' })).click();
+  await expect(page).toHaveURL(/\/payments\/[0-9a-f-]{36}$/);
+  await visible(page.getByRole('button', { name: 'Annuler ce dépôt' })).click();
+  await expectNoOverflow(page);
+  await visible(page.getByRole('button', { name: 'Oui, annuler' })).click();
+  await expect(visible(page.getByText('Tu as annulé ce dépôt', { exact: false }))).toBeVisible();
+  await page.getByRole('link', { name: 'Retour à mon île' }).first().click();
+  await expect(page.getByText(/^4\s900\sFC$/).first()).toBeVisible();
+
+  // Le record ne baisse pas après un retrait (dans le menu).
+  await openMenu(page);
+  await expect(visible(page.getByText(/^10\s000\sFC$/))).toBeVisible();
+  // Le retrait et le dépôt annulé sont dans la page des mouvements.
+  await page.getByRole('link', { name: /^Mes mouvements/ }).click();
+  await expect(page).toHaveURL(/\/payments$/);
+  // Le montant sorti du solde, frais compris.
+  await expect(visible(page.getByRole('link', { name: /^Retrait\s\d/ }))).toContainText(/−5\s100\sFC/);
+  await expect(visible(page.getByRole('link', { name: /annulé$/ }))).toContainText(/\+5\s000\sFC/);
+  await expectNoOverflow(page);
+  await page.getByRole('link', { name: 'Retour à mon île' }).first().click();
 
   // Coffre-fort : 2 000 FC bloqués pour deux mois, confirmés par le code PIN.
+  await openMenu(page);
   await page.getByRole('link', { name: /^Coffre-fort/ }).click();
   await expect(page).toHaveURL(/\/vault$/);
   await page.getByLabel('Montant à bloquer').fill('2000');
@@ -92,10 +115,9 @@ test('un joueur règle son compte, dépose, retire, puis bloque', async ({ page 
   await page.getByRole('link', { name: 'Retour à mon île' }).first().click();
   // L'épargne totale ne change pas en bloquant ; le menu détaille disponible et bloqué.
   await expect(page.getByText(/^4\s900\sFC$/).first()).toBeVisible();
+  await openMenu(page);
   await expect(page.getByRole('link', { name: /^Coffre-fort/ })).toContainText(/2\s000\sFC/);
-  await page.locator('summary', { hasText: 'Menu' }).click();
   await expect(visible(page.getByText(/^2\s900\sFC$/))).toBeVisible();
-  await page.locator('summary', { hasText: 'Menu' }).click();
 
   // Déblocage d'urgence depuis l'aide : 5 % de frais, puis annulation sans frais.
   await page.getByRole('link', { name: 'Aide', exact: true }).click();
@@ -124,6 +146,7 @@ test('un joueur débloque un objet de la boutique, l’achète et le pose', asyn
   await deposit(page, '60000', /61\s200\sFC/);
   await expect(page.getByText(/^60\s000\sFC$/).first()).toBeVisible();
 
+  await openMenu(page);
   await page.getByRole('button', { name: 'Boutique' }).click();
   const shop = page.getByRole('region', { name: 'Boutique' });
   await expect(shop).toContainText(/Disponible : 60\s000\sFC/);
@@ -149,7 +172,9 @@ test('un joueur débloque un objet de la boutique, l’achète et le pose', asyn
   await expect(page.getByText(/^Manguier ·/)).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Poser mes achats/ })).toHaveCount(0);
   await expect(page.getByText(/^59\s500\sFC$/).first()).toBeVisible();
-  await expect(page.getByText(/^60\s000\sFC$/).first()).toBeVisible();
+  // Le record (dans le menu) ne bouge pas.
+  await openMenu(page);
+  await expect(visible(page.getByText(/^60\s000\sFC$/))).toBeVisible();
 
   await page.getByRole('button', { name: 'Boutique' }).click();
   await expect(shop).toContainText('Tu en as 1');
@@ -169,6 +194,7 @@ test('un joueur accepte d’apparaître au classement, invite un ami, puis retir
   await deposit(page, '30000', /30\s600\sFC/);
 
   // Sans accord, le joueur voit sa place pour lui seul.
+  await openMenu(page);
   await page.getByRole('button', { name: 'Classement' }).click();
   const board = page.getByRole('region', { name: 'Classements' });
   await expect(board.getByText(/^Tu serais \d+(er|ᵉ)\./)).toBeVisible();
@@ -206,6 +232,7 @@ test('un joueur accepte d’apparaître au classement, invite un ami, puis retir
 
   // Le joueur figure maintenant dans le classement, mis en avant.
   await page.goto('/island');
+  await openMenu(page);
   await page.getByRole('button', { name: 'Classement' }).click();
   await board.getByRole('button', { name: 'Le mois' }).click();
   await expect(board.getByText(/^Ta place : \d+(er|ᵉ)/)).toBeVisible();
@@ -271,6 +298,7 @@ test('un joueur accepte d’apparaître au classement, invite un ami, puis retir
 
   // Entre amis : prénoms seulement.
   await page.goto('/island');
+  await openMenu(page);
   await page.getByRole('button', { name: 'Classement' }).click();
   await board.getByRole('button', { name: 'Entre amis' }).click();
   const friendsScore = board.getByRole('group', { name: 'Score entre amis' });
@@ -345,6 +373,15 @@ async function deposit(page, amount, paid) {
 
   await page.getByRole('link', { name: 'Retour à mon île' }).first().click();
   await expect(page).toHaveURL(/\/island$/);
+}
+
+/**
+ * Ouvre le menu de l'île : coffre-fort, boutique, classement, mouvements, aide, compte.
+ *
+ * @param {import('@playwright/test').Page} page
+ */
+async function openMenu(page) {
+  await page.locator('summary', { hasText: 'Menu' }).click();
 }
 
 // Next.js garde les écrans déjà visités, cachés, dans la page : on vise le champ affiché.

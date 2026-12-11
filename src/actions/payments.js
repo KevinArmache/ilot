@@ -15,6 +15,7 @@ import { getActiveProvider } from '@/lib/payments/active';
 import { signTestEvent } from '@/lib/payments/test-provider';
 import {
   applyProviderEvent,
+  cancelDeposit,
   createDeposit,
   createWithdrawal,
   PaymentError,
@@ -206,6 +207,23 @@ export async function simulateTestPaymentAction(formData) {
   const event = provider.parseWebhook({ headers: signed, body });
   if (event && (await applyProviderEvent(provider.id, event)).outcome === 'applied') deliverSoon();
   refresh();
+}
+
+/**
+ * Le joueur annule un dépôt pas encore payé (bouton de la page du paiement ou de la liste des
+ * mouvements), puis revient où il était avec le résultat.
+ *
+ * @param {FormData} formData
+ */
+export async function cancelDepositAction(formData) {
+  const { session } = await requireProfile();
+  const paymentId = String(formData.get('paymentId') ?? '');
+  const back = formData.get('back') === 'history' ? '/payments' : `/payments/${paymentId}`;
+  if (!KEY_PATTERN.test(paymentId)) redirect('/payments');
+  const result = await cancelDeposit(paymentId, { userId: session.user.id, provider: getActiveProvider() });
+  // Payé juste avant l'annulation : le crédit et sa notification partent comme d'habitude.
+  if (result === 'settled') deliverSoon();
+  redirect(`${back}?cancel=${result}`);
 }
 
 /**

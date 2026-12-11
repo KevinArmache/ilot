@@ -1,43 +1,32 @@
 'use client';
 
 import { useIslandStore } from './store';
+import { MenuChevron, MenuIcon, menuRowClasses } from './menu-icon';
 
-// Bouton flottant qui ouvre un panneau par-dessus l'île (boutique, classement) ; un second
-// appui le ferme.
-
-const ICONS = {
-  shop: 'M4 9h16l-1.5 10.5a1 1 0 0 1-1 .5h-11a1 1 0 0 1-1-.5zM8 9V7a4 4 0 0 1 8 0v2',
-  leaderboards: 'M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3',
-};
+// Ligne du menu de l'île qui ouvre un panneau par-dessus l'île (boutique, classement) : le menu
+// se referme pour laisser voir le panneau ; un second appui ferme le panneau.
 
 /**
- * @param {{ panel: 'shop' | 'leaderboards', label: string, className: string }} props
+ * @param {{ panel: 'shop' | 'leaderboards', label: string }} props
  */
-export function PanelButton({ panel, label, className }) {
+export function PanelButton({ panel, label }) {
   const open = useIslandStore((state) => state.panel === panel);
   return (
     <button
       type="button"
       aria-expanded={open}
-      onClick={() => {
+      onClick={(event) => {
+        event.currentTarget.closest('details')?.removeAttribute('open');
         // Un placement en cours s'arrête : un achat non posé attend dans « Poser mes achats ».
         const state = useIslandStore.getState();
         state.stopPlacing();
         state.openPanel(open ? null : panel);
       }}
-      className={className}
+      className={menuRowClasses}
     >
-      <svg viewBox="0 0 24 24" aria-hidden="true" className="size-4">
-        <path
-          d={ICONS[panel]}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-      {label}
+      <MenuIcon name={panel} />
+      <span className="flex-1">{label}</span>
+      <MenuChevron />
     </button>
   );
 }

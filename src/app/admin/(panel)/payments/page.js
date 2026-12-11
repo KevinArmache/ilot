@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { requireAdmin } from '@/lib/dal';
 import { prisma } from '@/lib/prisma';
 import { formatMoney } from '@/lib/money-format';
+import { displayStatus } from '@/lib/payments/status';
 import { loadTranslations } from '@/i18n/translations';
 
 export async function generateMetadata() {
@@ -24,6 +25,7 @@ export default async function AdminPaymentsPage({ searchParams }) {
         id: true,
         kind: true,
         status: true,
+        failureReason: true,
         provider: true,
         providerRef: true,
         currency: true,
@@ -125,6 +127,11 @@ export default async function AdminPaymentsPage({ searchParams }) {
                   <td className="px-4 py-3 text-right tabular-nums">{money(payment.fee, payment.currency)}</td>
                   <td className="px-4 py-3 whitespace-nowrap">
                     {payment.status}
+                    {displayStatus(payment) === 'CANCELLED' ? (
+                      <span className="ml-2 rounded-full bg-line/60 px-2 py-0.5 text-xs font-semibold text-mist">
+                        {copy.cancelled}
+                      </span>
+                    ) : null}
                     {payment.needsReview ? (
                       <span className="ml-2 rounded-full bg-alert/10 px-2 py-0.5 text-xs font-semibold text-alert">
                         {copy.toReview}

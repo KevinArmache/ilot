@@ -138,6 +138,14 @@ Règles qui en découlent :
   record de l'île sont écrits dans la même transaction que le changement d'état.
 - **Retrait** : la somme est mise de côté (`IN_TRANSIT`) dès la demande, avec le code PIN. En cas
   d'échec, elle revient au joueur ; en cas de succès, elle part chez le prestataire.
+- **Annulation** (`cancelDeposit`) : le joueur annule un dépôt pas encore payé, depuis la page du
+  paiement ou depuis `/payments`. Le prestataire est d'abord interrogé : un dépôt déjà payé est
+  crédité, pas annulé. Le dépôt annulé passe `EXPIRED` (ou `FAILED` s'il était encore
+  `CREATED`) avec le motif `cancelled_by_player` et s'affiche « annulé » ; payé quand même plus
+  tard, il est crédité comme un dépôt expiré. Un retrait ne s'annule jamais (il est peut-être déjà
+  chez l'opérateur).
+- **Mouvements** (`/payments`) : demandes en attente en haut (continuer, annuler), puis l'historique
+  par mois, filtré (tout, dépôts, retraits), 20 lignes par page. Le menu de l'île y mène.
 - **Prudence** : montant ou monnaie qui ne correspond pas, échec annoncé après un succès, retrait
   sans réponse : le paiement passe « à vérifier » (`needsReview`) et rien n'est crédité ni rendu
   automatiquement. La liste est dans `/admin/payments`.

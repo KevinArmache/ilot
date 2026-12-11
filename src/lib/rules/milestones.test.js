@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { crossedMilestones, milestoneCount, nextRecord, remainingToNext } from './milestones.js';
+import { crossedMilestones, milestoneCount, milestoneProgress, nextRecord, remainingToNext } from './milestones.js';
 
 // Seuils de départ de la section 3.1 (réglables par monnaie dans le panel).
 // USD en centimes : 5 $ = 500, 50 $ = 5 000.
@@ -80,5 +80,17 @@ describe('« Plus que X » pour le prochain palier', () => {
     // le 26e palier arrive à 520 000 FC.
     expect(remainingToNext(350_000n, 350_000n, 20_000n, 25n)).toBe(170_000n);
     expect(remainingToNext(350_000n, 350_000n, 20_000n, 3n)).toBe(10_000n);
+  });
+});
+
+describe('milestoneProgress', () => {
+  it('donne la part du seuil déjà parcourue, de 0 à 100', () => {
+    expect(milestoneProgress(10_000n, 10_000n)).toBe(0);
+    expect(milestoneProgress(7_500n, 10_000n)).toBe(25);
+    expect(milestoneProgress(1n, 10_000n)).toBe(99);
+    expect(milestoneProgress(0n, 10_000n)).toBe(100);
+    // Après un retrait, il manque plus d'un seuil : la barre est vide, jamais négative.
+    expect(milestoneProgress(25_000n, 10_000n)).toBe(0);
+    expect(milestoneProgress(5n, 0n)).toBe(0);
   });
 });

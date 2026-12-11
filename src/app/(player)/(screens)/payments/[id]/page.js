@@ -3,11 +3,14 @@ import { requireProfile } from '@/lib/dal';
 import { prisma } from '@/lib/prisma';
 import { getActiveProvider } from '@/lib/payments/active';
 import { paymentSummaryLines } from '@/lib/payments/summary';
+import { canCancel, displayStatus } from '@/lib/payments/status';
 import { simulateTestPaymentAction } from '@/actions/payments';
 import { getLocale } from '@/i18n/server';
 import { loadTranslations } from '@/i18n/translations';
 import { intlLocales } from '@/i18n/config';
 import { Button, buttonClasses } from '@/components/ui/button';
+import { alertClasses, noticeClasses } from '@/components/ui/field';
+import { CancelDeposit } from '@/components/payments/cancel-deposit';
 import { PaymentRefresher } from '@/components/payments/payment-refresher';
 import { PaymentScreen } from '@/views/payment-screen';
 
@@ -16,19 +19,25 @@ export async function generateMetadata() {
   return { title: t.payments.status.metaTitle, robots: { index: false, follow: false } };
 }
 
-const TONES = {
+const TONES = /** @type {Record<string, string>} */ ({
   CREATED: 'bg-sand/60 text-ink',
   PENDING: 'bg-sand/60 text-ink',
   SUCCEEDED: 'bg-palm/10 text-palm',
   FAILED: 'bg-alert/10 text-alert',
   EXPIRED: 'bg-line/60 text-mist',
+  CANCELLED: 'bg-line/60 text-mist',
   REVERSED: 'bg-line/60 text-mist',
-};
+});
 
-/** @param {{ params: Promise<{ id: string }> }} props */
-export default async function PaymentPage({ params }) {
+/**
+ * @param {{
+ *   params: Promise<{ id: string }>,
+ *   searchParams: Promise<Record<string, string | string[] | undefined>>,
+ * }} props
+ */
+export default async function PaymentPage({ params, searchParams }) {
   const { session, profile } = await requireProfile();
-  const { id } = await params;
+  const [{ id }, query] = await Promise.all([params, searchParams]);
   const payment = /^[0-9a-f-]{36}$/.test(id)
     ? await prisma.payment.findFirst({ where: { id, userId: session.user.id } })
     : null;
@@ -39,9 +48,11 @@ export default async function PaymentPage({ params }) {
   const provider = getActiveProvider();
   const waiting = payment.status === 'CREATED' || payment.status === 'PENDING';
   const deposit = payment.kind === 'DEPOSIT';
-  const statusText = /** @type {Record<string, string>} */ (deposit ? t.status.deposit : t.status.withdrawal)[
-    payment.status
-  ];
+  const status = displayStatus(payment);
+  const statusText = /** @type {Record<string, string>} */ (deposit ? t.status.deposit : t.status.withdrawal)[status];
+  // Retour de l'annulation (cancelDepositAction).
+  const cancelResult = typeof query.cancel === 'string' ? query.cancel : null;
+  const cancelMessage = cancelResult === 'settled' || cancelResult === 'refused' ? t.cancel[cancelResult] : null;
   const rate = new Intl.NumberFormat(intlLocales[locale], { style: 'percent', maximumFractionDigits: 2 }).format(
     payment.feeRateBps / 10_000,
   );
@@ -75,10 +86,15 @@ export default async function PaymentPage({ params }) {
       testMode={provider?.isTest && payment.provider === provider.id ? t.testMode : null}
     >
       {waiting ? <PaymentRefresher paymentId={payment.id} /> : null}
-      <p
-        role="status"
-        className={`rounded-[var(--radius-field)] px-4 py-3 text-sm font-semibold ${TONES[payment.status]}`}
-      >
+      {cancelMessage ? (
+        <p
+          role={cancelResult === 'refused' ? 'alert' : 'status'}
+          className={`${cancelResult === 'refused' ? alertClasses : noticeClasses} mb-4`}
+        >
+          {cancelMessage}
+        </p>
+      ) : null}
+      <p role="status" className={`rounded-[var(--radius-field)] px-4 py-3 text-sm font-semibold ${TONES[status]}`}>
         {statusText}
       </p>
       {waiting && deposit && payment.checkoutUrl ? (
@@ -97,6 +113,10 @@ export default async function PaymentPage({ params }) {
         <p className="mt-4 text-sm leading-relaxed text-mist">
           {t.status.confirmOnPhone.replace('{number}', payment.mobileMoneyNumber)}
         </p>
+      ) : null}
+      {canCancel(payment) ? <CancelDeposit paymentId={payment.id} copy={t.cancel} className="mt-3 w-full" /> : null}
+      {waiting && !deposit ? (
+        <p className="mt-4 text-sm leading-relaxed text-mist">{t.status.withdrawalNoCancel}</p>
       ) : null}
       {payment.needsReview ? <p className="mt-4 text-sm leading-relaxed text-mist">{t.status.review}</p> : null}
 
@@ -145,6 +165,11 @@ export default async function PaymentPage({ params }) {
           {t.backToIsland}
         </Button>
       ) : null}
+      <p className="mt-4 text-center">
+        <Button href="/payments" variant="quiet" className="text-sm font-semibold">
+          {t.status.allMovements}
+        </Button>
+      </p>
     </PaymentScreen>
   );
 }

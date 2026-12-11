@@ -7,8 +7,9 @@ import { localized } from '@/lib/shop/catalog';
 import { getShop } from '@/lib/shop/service';
 import { formatMoney } from '@/lib/money-format';
 import { houseLevel } from '@/lib/rules/house';
-import { milestoneCount, nextRecord, remainingToNext } from '@/lib/rules/milestones';
+import { milestoneCount, milestoneProgress, nextRecord, remainingToNext } from '@/lib/rules/milestones';
 import { getActiveProvider } from '@/lib/payments/active';
+import { OPEN_STATUSES } from '@/lib/payments/status';
 import { fillTemplate } from '@/lib/email';
 import { getVault } from '@/lib/vault/service';
 import { settlePlayerVault } from '@/lib/vault/settle';
@@ -35,18 +36,14 @@ export default async function IslandPage() {
   const locale = await getLocale();
   // Blocages arrivés à leur date : rendus au disponible avant l'affichage.
   await settlePlayerVault(userId);
-  const [t, balances, levels, freeKinds, island, payments, vault, shop, lastDeposit, rated] = await Promise.all([
+  const [t, balances, levels, freeKinds, island, openCount, vault, shop, lastDeposit, rated] = await Promise.all([
     loadTranslations(locale),
     getBalances(prisma, userId, profile.currencyCode),
     getHouseLevels(),
     getFreeItems(),
     getIslandScene(userId),
-    prisma.payment.findMany({
-      where: { userId },
-      orderBy: { createdAt: 'desc' },
-      take: 5,
-      select: { id: true, kind: true, status: true, ledgerAmount: true, createdAt: true },
-    }),
+    // Les mouvements sont sur /payments ; le menu dit seulement s'il y a des demandes en attente.
+    prisma.payment.count({ where: { userId, status: { in: [...OPEN_STATUSES] } } }),
     getVault(userId, { historyLimit: 0 }),
     getShop(userId),
     prisma.payment.findFirst({
@@ -70,6 +67,7 @@ export default async function IslandPage() {
   const earnedBig = BigInt(island?.earned.big ?? 0);
   const reachedBig = milestoneCount(record, currency.bigMilestone);
   const house = houseLevel(earnedBig > reachedBig ? earnedBig : reachedBig, levels);
+  const remaining = remainingToNext(record, balances.total, currency.smallMilestone, BigInt(island?.earned.small ?? 0));
   // Équivalent dans l'autre monnaie : en dollars pour un compte en monnaie locale, et l'inverse.
   const account = rated.get(currency.code);
   const other = rated.get(currency.code === 'USD' ? profile.country.currencyCode : 'USD');
@@ -82,7 +80,6 @@ export default async function IslandPage() {
   const extraFloors = house.extraFloors > 1_000_000n ? 1_000_000 : Number(house.extraFloors);
   const houseNames = /** @type {Record<string, string>} */ (t.island.houseLevels);
   const provider = getActiveProvider();
-  const dates = new Intl.DateTimeFormat(intlLocales[locale], { dateStyle: 'medium' });
   const storedRecord = island?.record ?? 0n;
 
   return (
@@ -98,11 +95,8 @@ export default async function IslandPage() {
         locked: money(balances.locked),
       }}
       record={money(record)}
-      nextMilestone={fillTemplate(t.island.nextMilestone, {
-        amount: money(
-          remainingToNext(record, balances.total, currency.smallMilestone, BigInt(island?.earned.small ?? 0)),
-        ),
-      })}
+      nextMilestone={fillTemplate(t.island.nextMilestone, { amount: money(remaining) })}
+      progress={milestoneProgress(remaining, currency.smallMilestone)}
       house={{
         name: houseNames[house.level] ?? house.level,
         extraFloors:
@@ -188,14 +182,7 @@ export default async function IslandPage() {
             }
           : null
       }
-      payments={payments.map((payment) => ({
-        id: payment.id,
-        label: payment.kind === 'DEPOSIT' ? t.island.history.deposit : t.island.history.withdrawal,
-        amount: `${payment.kind === 'DEPOSIT' ? '+' : '−'}${money(payment.ledgerAmount)}`,
-        status: /** @type {Record<string, string>} */ (t.island.history.status)[payment.status],
-        date: dates.format(payment.createdAt),
-        dateTime: payment.createdAt.toISOString(),
-      }))}
+      pendingPayments={openCount === 0 ? null : fillTemplate(t.island.history.pending, { count: openCount })}
     />
   );
 }
